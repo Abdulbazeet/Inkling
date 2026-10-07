@@ -10,6 +10,8 @@ class AuthScreen extends ConsumerStatefulWidget {
 }
 
 class _AuthScreenState extends ConsumerState<AuthScreen> {
+  final emailController = TextEditingController();
+  final passwordController = TextEditingController();
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -34,6 +36,46 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                       'A free account syncs your books and notes across devices. It is optional.',
                       textAlign: .center,
                       //  style: context.text.bodyLarge,
+                    ),
+                    SizedBox(height: 20),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: () {},
+                        child: Text(
+                          'Continue with Google',
+                          style: AppType.subhead(context.colors.textPrimary)
+                              .copyWith(fontWeight: .bold),
+                        ),
+                      ),
+                    ),
+                    SizedBox(height: 20),
+                    TextField(
+                      controller: emailController,
+
+                      decoration: InputDecoration(
+                        labelStyle: context.text.bodyMedium?.copyWith(
+                          color: context.colors.textTertiary,
+                        ),
+                        labelText: 'Email',
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
+                    ),
+                    SizedBox(height: 20),
+                    TextField(
+                      controller: passwordController,
+
+                      decoration: InputDecoration(
+                        labelText: 'Password',
+                        labelStyle: context.text.bodyMedium?.copyWith(
+                          color: context.colors.textTertiary,
+                        ),
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                      ),
                     ),
                     SizedBox(height: 20),
                     SizedBox(
