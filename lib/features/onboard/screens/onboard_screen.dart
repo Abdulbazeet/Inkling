@@ -94,7 +94,7 @@ class _OnboardScreenState extends ConsumerState<OnboardScreen> {
                       );
                     } else {
                       // Navigate to the next screen
-                      context.go('/auth');
+                      context.go('/sign-up');
                     }
                   },
 

@@ -1,4 +1,4 @@
-import 'package:book/features/auth/screen/auth_screen.dart';
+import 'package:book/features/auth/screen/sign_up.dart';
 import 'package:book/features/onboard/screens/onboard_screen.dart';
 import 'package:book/features/splash_screen.dart';
 import 'package:go_router/go_router.dart';
@@ -11,7 +11,7 @@ class AppRoutes {
         path: '/onboard',
         builder: (context, state) => const OnboardScreen(),
       ),
-      GoRoute(path: '/auth', builder: (context, state) => const AuthScreen()),
+      GoRoute(path: '/sign-up', builder: (context, state) => const SignUpScreen()),
     ],
   );
 }
