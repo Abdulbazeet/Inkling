@@ -155,3 +155,16 @@ func (handler *Handler) List(writer http.ResponseWriter, request *http.Request) 
 	writer.Header().Set("Content-Type", "application/json")
 	_ = json.NewEncoder(writer).Encode(map[string]any{"books": books})
 }
+
+func (handler *Handler) Delete(writer http.ResponseWriter, request *http.Request) {
+	userID, ok := auth.UserIDFromContext(request.Context())
+	if !ok {
+		http.Error(writer, "authentication required", http.StatusUnauthorized)
+		return
+	}
+	if err := handler.repository.Delete(request.Context(), userID, chi.URLParam(request, "userBookID")); err != nil {
+		http.Error(writer, "library book not found", http.StatusNotFound)
+		return
+	}
+	writer.WriteHeader(http.StatusNoContent)
+}

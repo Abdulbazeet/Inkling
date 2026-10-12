@@ -3,6 +3,7 @@ package library
 import (
 	"context"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -55,6 +56,21 @@ func (repository *Repository) List(ctx context.Context, userID string) ([]UserBo
 	return books, rows.Err()
 }
 
+func (repository *Repository) Delete(ctx context.Context, userID, userBookID string) error {
+	result, err := repository.db.Exec(ctx, `
+		UPDATE user_books
+		SET deleted_at = NOW()
+		WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
+	`, userBookID, userID)
+	if err != nil {
+		return err
+	}
+	if result.RowsAffected() == 0 {
+		return pgx.ErrNoRows
+	}
+	return nil
+}
+
 func (repository *Repository) CreateDownloadJob(ctx context.Context, userID, userBookID, sourceURL, format string) (DownloadJob, error) {
 	var job DownloadJob
 	err := repository.db.QueryRow(ctx, `
@@ -75,8 +91,26 @@ func (repository *Repository) GetDownloadJob(ctx context.Context, userID, jobID 
 }
 
 func (repository *Repository) MarkDownload(ctx context.Context, jobID, status, filePath, message string) error {
-	_, err := repository.db.Exec(ctx, `
-		UPDATE download_jobs SET status = $2, file_path = NULLIF($3, ''), error_message = NULLIF($4, ''), updated_at = NOW() WHERE id = $1
-	`, jobID, status, filePath, message)
-	return err
+	tx, err := repository.db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	var userBookID string
+	err = tx.QueryRow(ctx, `
+		UPDATE download_jobs
+		SET status = $2, file_path = NULLIF($3, ''), error_message = NULLIF($4, ''), updated_at = NOW()
+		WHERE id = $1
+		RETURNING user_book_id
+	`, jobID, status, filePath, message).Scan(&userBookID)
+	if err != nil {
+		return err
+	}
+
+	if _, err := tx.Exec(ctx, `UPDATE user_books SET status = $2 WHERE id = $1`, userBookID, status); err != nil {
+		return err
+	}
+
+	return tx.Commit(ctx)
 }

@@ -79,6 +79,7 @@ func main() {
 		router.Use(tokenManager.RequireAuth)
 		router.Post("/api/v1/library", libraryHandler.Add)
 		router.Get("/api/v1/library", libraryHandler.List)
+		router.Delete("/api/v1/library/{userBookID}", libraryHandler.Delete)
 		router.Post("/api/v1/library/downloads", libraryHandler.StartDownload)
 		router.Get("/api/v1/library/downloads/{jobID}", libraryHandler.DownloadStatus)
 		router.Get("/api/v1/library/downloads/{jobID}/file", libraryHandler.DownloadFile)
