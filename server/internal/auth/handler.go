@@ -10,17 +10,20 @@ type Handler struct {
 	service           *Service
 	tokenManager      *TokenManager
 	refreshTokenStore *RefreshTokenStore
+	googleVerifier    *GoogleTokenVerifier
 }
 
 func NewHandler(
 	service *Service,
 	tokenManager *TokenManager,
 	refreshTokenStore *RefreshTokenStore,
+	googleVerifier *GoogleTokenVerifier,
 ) *Handler {
 	return &Handler{
 		service:           service,
 		tokenManager:      tokenManager,
 		refreshTokenStore: refreshTokenStore,
+		googleVerifier:    googleVerifier,
 	}
 }
 
@@ -36,6 +39,10 @@ type loginRequest struct {
 
 type refreshRequest struct {
 	RefreshToken string `json:"refresh_token"`
+}
+
+type googleRequest struct {
+	IDToken string `json:"id_token"`
 }
 
 type registerResponse struct {
@@ -131,6 +138,58 @@ func (handler *Handler) Login(writer http.ResponseWriter, request *http.Request)
 	writer.Header().Set("Content-Type", "application/json")
 	writer.WriteHeader(http.StatusOK)
 	_ = json.NewEncoder(writer).Encode(response)
+}
+
+func (handler *Handler) Google(writer http.ResponseWriter, request *http.Request) {
+	if handler.googleVerifier == nil {
+		http.Error(writer, "Google authentication is not configured", http.StatusServiceUnavailable)
+		return
+	}
+
+	var input googleRequest
+	if err := json.NewDecoder(request.Body).Decode(&input); err != nil || input.IDToken == "" {
+		http.Error(writer, "id_token is required", http.StatusBadRequest)
+		return
+	}
+
+	googleID, email, err := handler.googleVerifier.Verify(request.Context(), input.IDToken)
+	if err != nil {
+		http.Error(writer, "invalid Google ID token", http.StatusUnauthorized)
+		return
+	}
+
+	user, err := handler.service.GoogleLogin(request.Context(), googleID, email)
+	if err != nil {
+		http.Error(writer, "could not sign in with Google", http.StatusInternalServerError)
+		return
+	}
+
+	accessToken, err := handler.tokenManager.CreateAccessToken(user.ID)
+	if err != nil {
+		http.Error(writer, "could not create access token", http.StatusInternalServerError)
+		return
+	}
+	refreshToken, err := GenerateRefreshToken()
+	if err != nil {
+		http.Error(writer, "could not create refresh token", http.StatusInternalServerError)
+		return
+	}
+	if err := handler.refreshTokenStore.Create(request.Context(), user.ID, refreshToken); err != nil {
+		http.Error(writer, "could not save refresh token", http.StatusInternalServerError)
+		return
+	}
+
+	writer.Header().Set("Content-Type", "application/json")
+	writer.WriteHeader(http.StatusOK)
+	_ = json.NewEncoder(writer).Encode(loginResponse{
+		AccessToken:  accessToken,
+		RefreshToken: refreshToken,
+		User: userResponse{
+			ID:        user.ID,
+			Email:     user.Email,
+			CreatedAt: user.CreatedAt.Format(time.RFC3339),
+		},
+	})
 }
 
 func (handler *Handler) Refresh(writer http.ResponseWriter, request *http.Request) {

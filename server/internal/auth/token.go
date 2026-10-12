@@ -34,6 +34,24 @@ func (manager *TokenManager) CreateAccessToken(userID string) (string, error) {
 	return token.SignedString(manager.secret)
 }
 
+func (manager *TokenManager) ParseAccessToken(value string) (string, error) {
+	token, err := jwt.ParseWithClaims(value, &jwt.RegisteredClaims{}, func(token *jwt.Token) (any, error) {
+		if token.Method != jwt.SigningMethodHS256 {
+			return nil, errors.New("unexpected signing method")
+		}
+		return manager.secret, nil
+	})
+	if err != nil {
+		return "", errors.New("invalid access token")
+	}
+
+	claims, ok := token.Claims.(*jwt.RegisteredClaims)
+	if !ok || !token.Valid || claims.Subject == "" {
+		return "", errors.New("invalid access token")
+	}
+	return claims.Subject, nil
+}
+
 func GenerateRefreshToken() (string, error) {
 	bytes := make([]byte, 32)
 	if _, err := rand.Read(bytes); err != nil {

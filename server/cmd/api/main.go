@@ -7,6 +7,8 @@ import (
 	"os"
 
 	"book/server/internal/auth"
+	"book/server/internal/catalog"
+	"book/server/internal/library"
 	"book/server/internal/users"
 
 	"github.com/go-chi/chi/v5"
@@ -45,7 +47,18 @@ func main() {
 	userRepository := users.NewRepository(db)
 	authService := auth.NewService(userRepository)
 	refreshTokenStore := auth.NewRefreshTokenStore(db)
-	authHandler := auth.NewHandler(authService, tokenManager, refreshTokenStore)
+	var googleVerifier *auth.GoogleTokenVerifier
+	googleClientID := os.Getenv("GOOGLE_CLIENT_ID")
+	if googleClientID != "" {
+		googleVerifier, err = auth.NewGoogleTokenVerifier(googleClientID)
+		if err != nil {
+			log.Fatal(err)
+		}
+	}
+	authHandler := auth.NewHandler(authService, tokenManager, refreshTokenStore, googleVerifier)
+	catalogService := catalog.NewSearchService(catalog.NewHTTPProvider())
+	catalogHandler := catalog.NewHandler(catalogService)
+	libraryHandler := library.NewHandler(library.NewRepository(db))
 
 	router := chi.NewRouter()
 
@@ -55,8 +68,18 @@ func main() {
 	})
 	router.Post("/api/v1/auth/register", authHandler.Register)
 	router.Post("/api/v1/auth/login", authHandler.Login)
+	router.Post("/api/v1/auth/google", authHandler.Google)
 	router.Post("/api/v1/auth/refresh", authHandler.Refresh)
 	router.Post("/api/v1/auth/logout", authHandler.Logout)
+	router.Get("/api/v1/search", catalogHandler.Search)
+	router.Get("/api/v1/books/sources", libraryHandler.Sources)
+	router.Group(func(router chi.Router) {
+		router.Use(tokenManager.RequireAuth)
+		router.Post("/api/v1/library", libraryHandler.Add)
+		router.Get("/api/v1/library", libraryHandler.List)
+		router.Post("/api/v1/library/downloads", libraryHandler.StartDownload)
+		router.Get("/api/v1/library/downloads/{jobID}", libraryHandler.DownloadStatus)
+	})
 
 	log.Printf("API running on http://localhost:%s", port)
 	log.Fatal(http.ListenAndServe(":"+port, router))
