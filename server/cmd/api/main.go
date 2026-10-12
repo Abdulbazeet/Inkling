@@ -9,6 +9,7 @@ import (
 	"book/server/internal/auth"
 	"book/server/internal/catalog"
 	"book/server/internal/library"
+	"book/server/internal/reader"
 	"book/server/internal/users"
 
 	"github.com/go-chi/chi/v5"
@@ -59,6 +60,7 @@ func main() {
 	catalogService := catalog.NewSearchService(catalog.NewHTTPProvider())
 	catalogHandler := catalog.NewHandler(catalogService)
 	libraryHandler := library.NewHandler(library.NewRepository(db))
+	readerHandler := reader.NewHandler(reader.NewRepository(db))
 
 	router := chi.NewRouter()
 
@@ -79,6 +81,9 @@ func main() {
 		router.Get("/api/v1/library", libraryHandler.List)
 		router.Post("/api/v1/library/downloads", libraryHandler.StartDownload)
 		router.Get("/api/v1/library/downloads/{jobID}", libraryHandler.DownloadStatus)
+		router.Get("/api/v1/library/downloads/{jobID}/file", libraryHandler.DownloadFile)
+		router.Put("/api/v1/library/{userBookID}/progress", readerHandler.PutProgress)
+		router.Get("/api/v1/library/{userBookID}/progress", readerHandler.GetProgress)
 	})
 
 	log.Printf("API running on http://localhost:%s", port)

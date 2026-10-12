@@ -85,6 +85,27 @@ func (handler *Handler) DownloadStatus(writer http.ResponseWriter, request *http
 	_ = json.NewEncoder(writer).Encode(job)
 }
 
+func (handler *Handler) DownloadFile(writer http.ResponseWriter, request *http.Request) {
+	userID, ok := auth.UserIDFromContext(request.Context())
+	if !ok {
+		http.Error(writer, "authentication required", http.StatusUnauthorized)
+		return
+	}
+
+	job, err := handler.repository.GetDownloadJob(request.Context(), userID, chi.URLParam(request, "jobID"))
+	if err != nil {
+		http.Error(writer, "download job not found", http.StatusNotFound)
+		return
+	}
+	if job.Status != "ready" || job.FilePath == "" {
+		http.Error(writer, "download is not ready", http.StatusConflict)
+		return
+	}
+
+	writer.Header().Set("Content-Disposition", "attachment")
+	http.ServeFile(writer, request, job.FilePath)
+}
+
 func (handler *Handler) Sources(writer http.ResponseWriter, request *http.Request) {
 	sources, err := handler.resolver.Resolve(
 		request.URL.Query().Get("title"),
