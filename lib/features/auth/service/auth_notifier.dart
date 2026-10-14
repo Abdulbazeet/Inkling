@@ -1,4 +1,4 @@
-import 'package:book/features/auth/screen/service/auth_repository.dart';
+import 'package:book/features/auth/service/auth_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class AuthNotifier extends AsyncNotifier<String?> {

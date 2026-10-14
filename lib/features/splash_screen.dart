@@ -20,7 +20,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
 
     Future.delayed(const Duration(seconds: 3), () {
       if (accessToken != null) {
-        context.go('/home');
+        context.go('/main-screen', extra: false);
       } else {
         context.go('/onboard');
       }

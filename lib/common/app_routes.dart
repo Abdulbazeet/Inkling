@@ -1,5 +1,6 @@
-import 'package:book/features/auth/main_screen/screen/main_screen.dart';
-import 'package:book/features/auth/screen/sig_in.dart';
+import 'package:book/features/auth/screen/preference.dart';
+import 'package:book/features/main_screen/screen/main_screen.dart';
+import 'package:book/features/auth/screen/sign_in.dart';
 import 'package:book/features/auth/screen/sign_up.dart';
 import 'package:book/features/onboard/screens/onboard_screen.dart';
 import 'package:book/features/splash_screen.dart';
@@ -28,6 +29,10 @@ class AppRoutes {
         builder: (context, state) {
           return MainScreen(showSnackBar: state.extra as bool? ?? false);
         },
+      ),
+      GoRoute(
+        path: '/preference',
+        builder: (context, state) => const Preference(),
       ),
     ],
   );

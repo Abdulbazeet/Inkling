@@ -43,6 +43,7 @@ dependencies:
   google_fonts: ^9.0.0
   flutter_launcher_icons: ^0.14.4
   smooth_page_indicator: ^3.0.0
+  bottom_navigator: ^0.0.5
 
 dev_dependencies:
   flutter_test:
