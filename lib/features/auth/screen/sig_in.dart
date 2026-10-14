@@ -22,10 +22,16 @@ class _SignInState extends ConsumerState<SignIn> {
   bool showPassword = false;
   bool showRepeatPassword = false;
   String text = '';
+  Color color = Colors.red;
   @override
   void initState() {
     super.initState();
+
     if (widget.showSnackBar) {
+      showSnackBar = true;
+      text = 'Sign up successful!, Log in with your credentials';
+      color = Colors.green;
+
       Future.delayed(const Duration(seconds: 3), () {
         if (mounted) {
           setState(() {
@@ -38,15 +44,16 @@ class _SignInState extends ConsumerState<SignIn> {
     ref.listenManual(authNotifierProvider, (previous, next) {
       if (next is AsyncData<String?>) {
         final accessToken = next.value;
+
         if (accessToken != null) {
           context.go('/main-screen', extra: showSnackBar);
         }
       } else if (next is AsyncError) {
-        final errorMessage = next.error.toString();
         setState(() {
           showSnackBar = true;
-          text = errorMessage;
+          text = next.error.toString();
         });
+
         Future.delayed(const Duration(seconds: 3), () {
           if (mounted) {
             setState(() {
@@ -54,9 +61,6 @@ class _SignInState extends ConsumerState<SignIn> {
             });
           }
         });
-
-        // ScaffoldMessenger.of(context)
-        //     .showSnackBar(SnackBar(content: Text(errorMessage)));
       }
     });
   }
@@ -68,12 +72,16 @@ class _SignInState extends ConsumerState<SignIn> {
         child: Stack(
           children: [
             if (showSnackBar)
-              SnackBarWidget(text: text, backgroundColor: Colors.red),
-            if (widget.showSnackBar)
               SnackBarWidget(
-                text: 'Sign up successful!, Log in with your credentials',
-                backgroundColor: Colors.green,
+                text: text,
+                backgroundColor: color,
+                onDismissed: () {
+                  setState(() {
+                    showSnackBar = false;
+                  });
+                },
               ),
+
             SizedBox.expand(
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: 20),

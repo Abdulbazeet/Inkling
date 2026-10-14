@@ -26,8 +26,8 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     super.initState();
     ref.listenManual(authNotifierProvider, (previous, next) {
       if (next is AsyncData<String?>) {
-        final accessToken = next.value;
-        if (accessToken == emailController.text) {
+        final email = next.value;
+        if (email == emailController.text) {
           context.go('/sign-in', extra: showSnackBar);
         }
       } else if (next is AsyncError) {
@@ -52,12 +52,22 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final authstate = ref.read(authNotifierProvider);
+    final auth = ref.read(authNotifierProvider.notifier);
     return Scaffold(
       body: SafeArea(
         child: Stack(
           children: [
             if (showSnackBar)
-              SnackBarWidget(text: text, backgroundColor: Colors.red),
+              SnackBarWidget(
+                text: text,
+                backgroundColor: Colors.red,
+                onDismissed: () {
+                  setState(() {
+                    showSnackBar = false;
+                  });
+                },
+              ),
             SizedBox.expand(
               child: Center(
                 child: Padding(
@@ -166,12 +176,47 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                         SizedBox(
                           width: double.infinity,
                           child: ElevatedButton(
-                            onPressed: () {},
-                            child: Text(
-                              'Sign up',
-                              style: AppType.subhead(context.colors.textPrimary)
-                                  .copyWith(fontWeight: .bold),
-                            ),
+                            onPressed: authstate.isLoading
+                                ? null
+                                : () {
+                                    if (emailController.text.isEmpty ||
+                                        passwordController.text.isEmpty ||
+                                        confirmPasswordController
+                                            .text
+                                            .isEmpty) {
+                                      setState(() {
+                                        text = 'Fill all fields';
+                                        showSnackBar = true;
+                                      });
+                                      return;
+                                    }
+
+                                    if (passwordController.text !=
+                                        confirmPasswordController.text) {
+                                      setState(() {
+                                        text = 'Passwords do not match';
+                                        showSnackBar = true;
+                                      });
+                                      return;
+                                    }
+
+                                    auth.signUp(
+                                      email: emailController.text,
+                                      password: passwordController.text,
+                                    );
+                                  },
+                            child: authstate.isLoading
+                                ? SizedBox(
+                                    height: 60,
+                                    width: 60,
+                                    child: CircularProgressIndicator(),
+                                  )
+                                : Text(
+                                    'Sign up',
+                                    style: AppType.subhead(
+                                      context.colors.textPrimary,
+                                    ).copyWith(fontWeight: .bold),
+                                  ),
                           ),
                         ),
                         SizedBox(height: 20),

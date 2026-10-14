@@ -5,10 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 class SnackBarWidget extends ConsumerStatefulWidget {
   final String text;
   final Color backgroundColor;
+  final VoidCallback onDismissed;
   const SnackBarWidget({
     super.key,
     required this.text,
     required this.backgroundColor,
+    required this.onDismissed,
   });
 
   @override
@@ -38,6 +40,16 @@ class _SnackBarWidgetState extends ConsumerState<SnackBarWidget>
         );
 
     _animationController.forward();
+
+    Future.delayed(const Duration(seconds: 3), () async {
+      if (mounted) {
+        await _animationController.reverse();
+
+        if (mounted) {
+          // Tell the parent to remove the widget.
+        }
+      }
+    });
   }
 
   @override

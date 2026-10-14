@@ -10,6 +10,7 @@ class AuthNotifier extends AsyncNotifier<String?> {
   }
 
   Future<void> signUp({required String email, required String password}) async {
+    state = AsyncLoading();
     final result = await _authRepository.signUp(
       email: email,
       password: password,
@@ -18,6 +19,8 @@ class AuthNotifier extends AsyncNotifier<String?> {
   }
 
   Future<void> signIn({required String email, required String password}) async {
+    state = AsyncLoading();
+
     final result = await _authRepository.signIn(
       email: email,
       password: password,
@@ -27,5 +30,5 @@ class AuthNotifier extends AsyncNotifier<String?> {
 }
 
 final authNotifierProvider = AsyncNotifierProvider<AuthNotifier, String?>(
-  () => AuthNotifier(),
+  AuthNotifier.new,
 );
