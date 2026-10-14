@@ -10,6 +10,18 @@ class Preference extends ConsumerStatefulWidget {
 }
 
 class _PreferenceState extends ConsumerState<Preference> {
+  List<String> genre = [
+    'Fantasy',
+    'Horror',
+    'Classics',
+    'Sci-Fi',
+    'History',
+    'Self-growth',
+    'Romance',
+    'Mystery',
+  ];
+  List<String> selectedGenres = [];
+  bool selected = false;
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -26,6 +38,36 @@ class _PreferenceState extends ConsumerState<Preference> {
                       'What do you love to read?',
                       style: AppType.wordmark(context.colors.textPrimary),
                     ),
+                    SizedBox(height: 20),
+                    Text('Pick a few. You can change this anytime.'),
+                    SizedBox(height: 10),
+                    Wrap(
+                      spacing: 5,
+                      runSpacing: 5,
+                      children: List.generate(
+                        genre.length,
+                        (index) => ChoiceChip(
+                          label: Text(
+                            genre[index],
+                            style: TextStyle(fontSize: 13),
+                          ),
+                          selected: selectedGenres.contains(genre[index]),
+                          onSelected: (selected) {
+                            if (selected) {
+                              setState(() {
+                                selectedGenres.add(genre[index]);
+                              });
+                            } else {
+                              setState(() {
+                                selectedGenres.remove(genre[index]);
+                              });
+                            }
+                          },
+                          checkmarkColor: context.colors.textPrimary,
+                        ),
+                      ),
+                    ),
+                    SizedBox(height: 20),
                   ],
                 ),
               ),
