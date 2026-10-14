@@ -1,11 +1,15 @@
+import 'package:book/features/ask/screen/ask_screen.dart';
 import 'package:book/features/auth/screen/preference.dart';
 import 'package:book/features/auth/screen/reminder.dart';
 import 'package:book/features/auth/screen/screen_time.dart';
 import 'package:book/features/home/screen/home_screen.dart';
+import 'package:book/features/libarary/screen/library_screen.dart';
 import 'package:book/features/main_screen/screen/main_screen.dart';
 import 'package:book/features/auth/screen/sign_in.dart';
 import 'package:book/features/auth/screen/sign_up.dart';
 import 'package:book/features/onboard/screens/onboard_screen.dart';
+import 'package:book/features/profile/screen/profile_screen.dart';
+import 'package:book/features/search/screen/search_screen.dart';
 import 'package:book/features/splash_screen.dart';
 import 'package:go_router/go_router.dart';
 
@@ -53,6 +57,30 @@ class AppRoutes {
         path: '/home',
         builder: (context, state) {
           return HomeScreen();
+        },
+      ),
+      GoRoute(
+        path: '/library',
+        builder: (context, state) {
+          return LibraryScreen();
+        },
+      ),
+      GoRoute(
+        path: '/ask',
+        builder: (context, state) {
+          return AskScreen();
+        },
+      ),
+      GoRoute(
+        path: '/search',
+        builder: (context, state) {
+          return SearchScreen();
+        },
+      ),
+      GoRoute(
+        path: '/profile',
+        builder: (context, state) {
+          return ProfileScreen();
         },
       ),
     ],
