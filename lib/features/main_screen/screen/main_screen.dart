@@ -4,6 +4,7 @@ import 'package:book/features/home/screen/home_screen.dart';
 import 'package:book/features/libarary/screen/library_screen.dart';
 import 'package:book/features/profile/screen/profile_screen.dart';
 import 'package:book/features/search/screen/search_screen.dart';
+import 'package:bottom_navigator/bottom_navigator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -38,22 +39,19 @@ class _MainScreenState extends ConsumerState<MainScreen> {
     const ProfileScreen(),
   ];
 
+  int index = 0;
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
         child: Stack(
           children: [
-            if (showSnackBar)
-              SnackBarWidget(
-                text: text,
-                backgroundColor: color,
-                onDismissed: () {
-                  setState(() {
-                    showSnackBar = false;
-                  });
-                },
-              ),
+            Positioned.fill(child: screens[index]),
+            Align(
+              alignment: .bottomCenter,
+              child: FloatingNavBottomBar(items: [], currentIndex: index),
+            ),
           ],
         ),
       ),
