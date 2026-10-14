@@ -1,6 +1,7 @@
 import 'package:book/features/auth/screen/preference.dart';
 import 'package:book/features/auth/screen/reminder.dart';
 import 'package:book/features/auth/screen/screen_time.dart';
+import 'package:book/features/home/screen/home_screen.dart';
 import 'package:book/features/main_screen/screen/main_screen.dart';
 import 'package:book/features/auth/screen/sign_in.dart';
 import 'package:book/features/auth/screen/sign_up.dart';
@@ -46,6 +47,12 @@ class AppRoutes {
         path: '/reminder',
         builder: (context, state) {
           return Reminder();
+        },
+      ),
+      GoRoute(
+        path: '/home',
+        builder: (context, state) {
+          return HomeScreen();
         },
       ),
     ],
