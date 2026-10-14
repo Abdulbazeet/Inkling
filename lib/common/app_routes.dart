@@ -1,4 +1,6 @@
 import 'package:book/features/auth/screen/preference.dart';
+import 'package:book/features/auth/screen/reminder.dart';
+import 'package:book/features/auth/screen/screen_time.dart';
 import 'package:book/features/main_screen/screen/main_screen.dart';
 import 'package:book/features/auth/screen/sign_in.dart';
 import 'package:book/features/auth/screen/sign_up.dart';
@@ -33,6 +35,18 @@ class AppRoutes {
       GoRoute(
         path: '/preference',
         builder: (context, state) => const Preference(),
+      ),
+      GoRoute(
+        path: '/screen-time',
+        builder: (context, state) {
+          return ScreenTime();
+        },
+      ),
+      GoRoute(
+        path: '/reminder',
+        builder: (context, state) {
+          return Reminder();
+        },
       ),
     ],
   );

@@ -1,6 +1,7 @@
 import 'package:book/common/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 class Preference extends ConsumerStatefulWidget {
   const Preference({super.key});
@@ -21,6 +22,7 @@ class _PreferenceState extends ConsumerState<Preference> {
     'Mystery',
   ];
   List<String> selectedGenres = [];
+  List<String> favAuthors = [];
   bool selected = false;
   @override
   Widget build(BuildContext context) {
@@ -47,6 +49,7 @@ class _PreferenceState extends ConsumerState<Preference> {
                       children: List.generate(
                         genre.length,
                         (index) => ChoiceChip(
+                          showCheckmark: false,
                           label: Text(
                             genre[index],
                             style: TextStyle(fontSize: 13),
@@ -67,7 +70,43 @@ class _PreferenceState extends ConsumerState<Preference> {
                         ),
                       ),
                     ),
-                    SizedBox(height: 20),
+                    // SizedBox(height: 20),
+                    // SizedBox(
+                    //   width: double.infinity,
+                    //   child: Text(
+                    //     'Favourite authors',
+                    //     textAlign: .start,
+                    //     style: TextStyle(fontWeight: .bold),
+                    //   ),
+                    // ),
+                    // if (favAuthors.isNotEmpty || favAuthors != [])
+                    //   Wrap(
+                    //     spacing: 5,
+                    //     runSpacing: 5,
+                    //     children: List.generate(
+                    //       favAuthors.length,
+                    //       (index) => Chip(
+                    //         label: Text(favAuthors[index]),
+                    //         onDeleted: () {
+                    //           setState(() {
+                    //             favAuthors.removeAt(index);
+                    //           });
+                    //         },
+                    //       ),
+                    //     ),
+                    //   ),
+
+                    SizedBox(height: 40),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: () {
+                          context.go('/screen-time');
+                          // Handle the selected genres and favorite authors
+                        },
+                        child: Text('Continue'),
+                      ),
+                    ),
                   ],
                 ),
               ),
