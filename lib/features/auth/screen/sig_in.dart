@@ -19,8 +19,7 @@ class _SignInState extends ConsumerState<SignIn> {
   final passwordController = TextEditingController();
   final confirmPasswordController = TextEditingController();
   bool showSnackBar = false;
-  bool showPassword = false;
-  bool showRepeatPassword = false;
+  bool obscurePassword = true;
   String text = '';
   Color color = Colors.red;
   @override
@@ -28,8 +27,8 @@ class _SignInState extends ConsumerState<SignIn> {
     super.initState();
 
     if (widget.showSnackBar) {
-       showSnackBar = true;
-      text = 'Sign up successful!, Log in with your credentials';
+      showSnackBar = true;
+      text = 'Sign up successful!, Now, log in';
       color = Colors.green;
     }
 
@@ -38,7 +37,7 @@ class _SignInState extends ConsumerState<SignIn> {
         final accessToken = next.value;
 
         if (accessToken != null) {
-          context.go('/main-screen', extra: showSnackBar);
+          context.go('/main-screen', extra: true);
         }
       } else if (next is AsyncError) {
         setState(() {
@@ -105,8 +104,22 @@ class _SignInState extends ConsumerState<SignIn> {
                         SizedBox(height: 20),
                         TextField(
                           controller: passwordController,
+                          obscureText: obscurePassword,
 
                           decoration: InputDecoration(
+                            suffixIcon: IconButton(
+                              icon: Icon(
+                                !obscurePassword
+                                    ? Icons.visibility
+                                    : Icons.visibility_off,
+                              ),
+                              onPressed: () {
+                                setState(() {
+                                  obscurePassword = !obscurePassword;
+                                });
+                              },
+                            ),
+
                             labelText: 'Password',
                             labelStyle: context.text.bodyMedium?.copyWith(
                               color: context.colors.textTertiary,

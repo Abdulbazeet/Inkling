@@ -28,7 +28,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       if (next is AsyncData<String?>) {
         final email = next.value;
         if (email == emailController.text) {
-          context.go('/sign-in', extra: showSnackBar);
+          context.go('/sign-in', extra: true);
         }
       } else if (next is AsyncError) {
         final errorMessage = next.error.toString();
@@ -36,7 +36,6 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
           showSnackBar = true;
           text = errorMessage;
         });
-       
       }
     });
   }
