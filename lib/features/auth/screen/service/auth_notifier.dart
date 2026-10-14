@@ -11,21 +11,30 @@ class AuthNotifier extends AsyncNotifier<String?> {
 
   Future<void> signUp({required String email, required String password}) async {
     state = AsyncLoading();
-    final result = await _authRepository.signUp(
-      email: email,
-      password: password,
-    );
-    state = AsyncData(result);
+    try {
+      final result = await _authRepository.signUp(
+        email: email,
+        password: password,
+      );
+      state = AsyncData(result);
+    } catch (e, str) {
+      print(e);
+      state = AsyncError(e, str);
+    }
   }
 
   Future<void> signIn({required String email, required String password}) async {
     state = AsyncLoading();
-
-    final result = await _authRepository.signIn(
-      email: email,
-      password: password,
-    );
-    state = AsyncData(result);
+    try {
+      final result = await _authRepository.signIn(
+        email: email,
+        password: password,
+      );
+      state = AsyncData(result);
+    } catch (e, str) {
+      print(e);
+      state = AsyncError(e, str);
+    }
   }
 }
 

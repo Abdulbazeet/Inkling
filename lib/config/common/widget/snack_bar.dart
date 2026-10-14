@@ -41,11 +41,13 @@ class _SnackBarWidgetState extends ConsumerState<SnackBarWidget>
 
     _animationController.forward();
 
-    Future.delayed(const Duration(seconds: 3), () async {
+    Future.delayed(const Duration(seconds: 2), () async {
       if (mounted) {
         await _animationController.reverse();
 
         if (mounted) {
+          widget.onDismissed();
+
           // Tell the parent to remove the widget.
         }
       }

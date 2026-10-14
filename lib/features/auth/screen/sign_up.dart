@@ -18,8 +18,8 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   final passwordController = TextEditingController();
   final confirmPasswordController = TextEditingController();
   bool showSnackBar = false;
-  bool showPassword = false;
-  bool showRepeatPassword = false;
+  bool obscurePassword = true;
+  bool obscureRepeatPassword = true;
   String text = '';
   @override
   void initState() {
@@ -36,38 +36,19 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
           showSnackBar = true;
           text = errorMessage;
         });
-        Future.delayed(const Duration(seconds: 3), () {
-          if (mounted) {
-            setState(() {
-              showSnackBar = false;
-            });
-          }
-        });
-
-        // ScaffoldMessenger.of(context)
-        //     .showSnackBar(SnackBar(content: Text(errorMessage)));
+       
       }
     });
   }
 
   @override
   Widget build(BuildContext context) {
-    final authstate = ref.read(authNotifierProvider);
+    final authstate = ref.watch(authNotifierProvider);
     final auth = ref.read(authNotifierProvider.notifier);
     return Scaffold(
       body: SafeArea(
         child: Stack(
           children: [
-            if (showSnackBar)
-              SnackBarWidget(
-                text: text,
-                backgroundColor: Colors.red,
-                onDismissed: () {
-                  setState(() {
-                    showSnackBar = false;
-                  });
-                },
-              ),
             SizedBox.expand(
               child: Center(
                 child: Padding(
@@ -121,17 +102,17 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                         TextField(
                           controller: passwordController,
 
-                          obscureText: showPassword,
+                          obscureText: obscurePassword,
                           decoration: InputDecoration(
                             suffixIcon: IconButton(
                               icon: Icon(
-                                !showPassword
+                                !obscurePassword
                                     ? Icons.visibility
                                     : Icons.visibility_off,
                               ),
                               onPressed: () {
                                 setState(() {
-                                  showPassword = !showPassword;
+                                  obscurePassword = !obscurePassword;
                                 });
                               },
                             ),
@@ -148,17 +129,18 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                         SizedBox(height: 20),
                         TextField(
                           controller: confirmPasswordController,
-                          obscureText: showRepeatPassword,
+                          obscureText: obscureRepeatPassword,
                           decoration: InputDecoration(
                             suffixIcon: IconButton(
                               icon: Icon(
-                                !showRepeatPassword
+                                !obscureRepeatPassword
                                     ? Icons.visibility
                                     : Icons.visibility_off,
                               ),
                               onPressed: () {
                                 setState(() {
-                                  showRepeatPassword = !showRepeatPassword;
+                                  obscureRepeatPassword =
+                                      !obscureRepeatPassword;
                                 });
                               },
                             ),
@@ -207,8 +189,8 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                                   },
                             child: authstate.isLoading
                                 ? SizedBox(
-                                    height: 60,
-                                    width: 60,
+                                    height: 24,
+                                    width: 24,
                                     child: CircularProgressIndicator(),
                                   )
                                 : Text(
@@ -254,6 +236,16 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                 ),
               ),
             ),
+            if (showSnackBar)
+              SnackBarWidget(
+                text: text,
+                backgroundColor: Colors.red,
+                onDismissed: () {
+                  setState(() {
+                    showSnackBar = false;
+                  });
+                },
+              ),
           ],
         ),
       ),

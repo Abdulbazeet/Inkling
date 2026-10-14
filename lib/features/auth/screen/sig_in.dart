@@ -28,17 +28,9 @@ class _SignInState extends ConsumerState<SignIn> {
     super.initState();
 
     if (widget.showSnackBar) {
-      showSnackBar = true;
+       showSnackBar = true;
       text = 'Sign up successful!, Log in with your credentials';
       color = Colors.green;
-
-      Future.delayed(const Duration(seconds: 3), () {
-        if (mounted) {
-          setState(() {
-            showSnackBar = false;
-          });
-        }
-      });
     }
 
     ref.listenManual(authNotifierProvider, (previous, next) {
@@ -53,14 +45,6 @@ class _SignInState extends ConsumerState<SignIn> {
           showSnackBar = true;
           text = next.error.toString();
         });
-
-        Future.delayed(const Duration(seconds: 3), () {
-          if (mounted) {
-            setState(() {
-              showSnackBar = false;
-            });
-          }
-        });
       }
     });
   }
@@ -71,17 +55,6 @@ class _SignInState extends ConsumerState<SignIn> {
       body: SafeArea(
         child: Stack(
           children: [
-            if (showSnackBar)
-              SnackBarWidget(
-                text: text,
-                backgroundColor: color,
-                onDismissed: () {
-                  setState(() {
-                    showSnackBar = false;
-                  });
-                },
-              ),
-
             SizedBox.expand(
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: 20),
@@ -191,6 +164,16 @@ class _SignInState extends ConsumerState<SignIn> {
                 ),
               ),
             ),
+            if (showSnackBar)
+              SnackBarWidget(
+                text: text,
+                backgroundColor: color,
+                onDismissed: () {
+                  setState(() {
+                    showSnackBar = false;
+                  });
+                },
+              ),
           ],
         ),
       ),
