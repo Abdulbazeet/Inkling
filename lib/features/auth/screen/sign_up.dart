@@ -28,7 +28,7 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       if (next is AsyncData<String?>) {
         final accessToken = next.value;
         if (accessToken == emailController.text) {
-          context.go('/sign-in');
+          context.go('/sign-in', extra: showSnackBar);
         }
       } else if (next is AsyncError) {
         final errorMessage = next.error.toString();
@@ -36,6 +36,14 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
           showSnackBar = true;
           text = errorMessage;
         });
+        Future.delayed(const Duration(seconds: 3), () {
+          if (mounted) {
+            setState(() {
+              showSnackBar = false;
+            });
+          }
+        });
+
         // ScaffoldMessenger.of(context)
         //     .showSnackBar(SnackBar(content: Text(errorMessage)));
       }

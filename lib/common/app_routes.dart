@@ -1,3 +1,4 @@
+import 'package:book/features/auth/main_screen/screen/main_screen.dart';
 import 'package:book/features/auth/screen/sig_in.dart';
 import 'package:book/features/auth/screen/sign_up.dart';
 import 'package:book/features/onboard/screens/onboard_screen.dart';
@@ -12,8 +13,22 @@ class AppRoutes {
         path: '/onboard',
         builder: (context, state) => const OnboardScreen(),
       ),
-      GoRoute(path: '/sign-up', builder: (context, state) => const SignUpScreen()),
-      GoRoute(path: '/sign-in', builder: (context, state) => const SignIn()),
+      GoRoute(
+        path: '/sign-up',
+        builder: (context, state) => const SignUpScreen(),
+      ),
+      GoRoute(
+        path: '/sign-in',
+        builder: (context, state) {
+          return SignIn(showSnackBar: state.extra as bool? ?? false);
+        },
+      ),
+      GoRoute(
+        path: '/main-screen',
+        builder: (context, state) {
+          return MainScreen(showSnackBar: state.extra as bool? ?? false);
+        },
+      ),
     ],
   );
 }
