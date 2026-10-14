@@ -1,4 +1,9 @@
 import 'package:book/config/widget/snack_bar.dart';
+import 'package:book/features/ask/screen/ask_screen.dart';
+import 'package:book/features/home/screen/home_screen.dart';
+import 'package:book/features/libarary/screen/library_screen.dart';
+import 'package:book/features/profile/screen/profile_screen.dart';
+import 'package:book/features/search/screen/search_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -23,6 +28,15 @@ class _MainScreenState extends ConsumerState<MainScreen> {
       color = Colors.green;
     }
   }
+
+  List<Widget> screens = [
+    const HomeScreen(),
+    const LibraryScreen(),
+
+    const AskScreen(),
+    const SearchScreen(),
+    const ProfileScreen(),
+  ];
 
   @override
   Widget build(BuildContext context) {
