@@ -1,5 +1,5 @@
 import 'package:book/common/app_theme.dart';
-import 'package:book/config/common/widget/snack_bar.dart';
+import 'package:book/config/widget/snack_bar.dart';
 import 'package:book/features/auth/screen/service/auth_notifier.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -43,6 +43,7 @@ class _SignInState extends ConsumerState<SignIn> {
         setState(() {
           showSnackBar = true;
           text = next.error.toString();
+          color = Colors.red;
         });
       }
     });
@@ -50,6 +51,8 @@ class _SignInState extends ConsumerState<SignIn> {
 
   @override
   Widget build(BuildContext context) {
+    final authState = ref.watch(authNotifierProvider);
+    final auth = ref.read(authNotifierProvider.notifier);
     return Scaffold(
       body: SafeArea(
         child: Stack(
@@ -134,12 +137,35 @@ class _SignInState extends ConsumerState<SignIn> {
                         SizedBox(
                           width: double.infinity,
                           child: ElevatedButton(
-                            onPressed: () {},
-                            child: Text(
-                              'Sign in',
-                              style: AppType.subhead(context.colors.textPrimary)
-                                  .copyWith(fontWeight: .bold),
-                            ),
+                            onPressed: authState.isLoading
+                                ? null
+                                : () {
+                                    if (emailController.text.isEmpty ||
+                                        passwordController.text.isEmpty) {
+                                      setState(() {
+                                        showSnackBar = true;
+                                        text = 'Please fill in all fields';
+                                        color = Colors.red;
+                                      });
+                                      return;
+                                    }
+                                    auth.signIn(
+                                      email: emailController.text,
+                                      password: passwordController.text,
+                                    );
+                                  },
+                            child: authState.isLoading
+                                ? SizedBox(
+                                    height: 24,
+                                    width: 24,
+                                    child: CircularProgressIndicator(),
+                                  )
+                                : Text(
+                                    'Sign in',
+                                    style: AppType.subhead(
+                                      context.colors.textPrimary,
+                                    ).copyWith(fontWeight: .bold),
+                                  ),
                           ),
                         ),
                         SizedBox(height: 20),

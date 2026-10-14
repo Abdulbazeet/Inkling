@@ -1,3 +1,7 @@
+// ignore_for_file: use_build_context_synchronously
+
+import 'package:book/config/service/cache_keys.dart';
+import 'package:book/config/service/cache_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,14 +14,35 @@ class SplashScreen extends ConsumerStatefulWidget {
 }
 
 class _SplashScreenState extends ConsumerState<SplashScreen> {
-  initState() {
-    super.initState();
+  Future<void> checkAccessToken() async {
+    final cacheRepository = ref.read(cacheRepositoryProvider);
+    final accessToken = await cacheRepository.get(CacheKeys.accessToken);
+
     Future.delayed(const Duration(seconds: 3), () {
-      // ignore: use_build_context_synchronously
-      context.go('/onboard');
-     
+      if (accessToken != null) {
+        context.go('/home');
+      } else {
+        context.go('/onboard');
+      }
     });
   }
+
+  @override
+  void initState() {
+    super.initState();
+    // final cacheRepository = ref.read(cacheRepositoryProvider);
+    // final accessToken = await cacheRepository.get('access_token');
+
+    // Future.delayed(const Duration(seconds: 3), () {
+    //   if (accessToken != null) {
+    //     context.go('/home');
+    //   } else {
+    //     context.go('/onboard');
+    //   }
+    // });
+    checkAccessToken();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(

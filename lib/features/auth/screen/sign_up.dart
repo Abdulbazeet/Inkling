@@ -1,5 +1,5 @@
 import 'package:book/common/app_theme.dart';
-import 'package:book/config/common/widget/snack_bar.dart';
+import 'package:book/config/widget/snack_bar.dart';
 import 'package:book/features/auth/screen/service/auth_notifier.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
