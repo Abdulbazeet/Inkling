@@ -21,4 +21,5 @@ class AppUtils {
       'subtitle': 'Your place, highlights, and notes follow you from phone to laptop, with a gentle daily reading habit.',
     },
   ];
+  
 }
