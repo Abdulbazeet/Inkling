@@ -9,6 +9,7 @@ import (
 	"book/server/internal/auth"
 	"book/server/internal/catalog"
 	"book/server/internal/library"
+	"book/server/internal/preferences"
 	"book/server/internal/reader"
 	"book/server/internal/users"
 
@@ -61,6 +62,7 @@ func main() {
 	catalogHandler := catalog.NewHandler(catalogService)
 	libraryHandler := library.NewHandler(library.NewRepository(db))
 	readerHandler := reader.NewHandler(reader.NewRepository(db))
+	preferencesHandler := preferences.NewHandler(preferences.NewRepository(db))
 
 	router := chi.NewRouter()
 
@@ -85,6 +87,9 @@ func main() {
 		router.Get("/api/v1/library/downloads/{jobID}/file", libraryHandler.DownloadFile)
 		router.Put("/api/v1/library/{userBookID}/progress", readerHandler.PutProgress)
 		router.Get("/api/v1/library/{userBookID}/progress", readerHandler.GetProgress)
+		router.Get("/api/v1/preferences", preferencesHandler.Get)
+		router.Post("/api/v1/preferences", preferencesHandler.Post)
+		router.Put("/api/v1/preferences", preferencesHandler.Put)
 	})
 
 	log.Printf("API running on http://localhost:%s", port)

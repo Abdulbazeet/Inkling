@@ -1,4 +1,5 @@
 import 'package:book/features/auth/service/auth_repository.dart';
+import 'package:book/models/user_prefrence.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class AuthNotifier extends AsyncNotifier<String?> {
@@ -35,6 +36,29 @@ class AuthNotifier extends AsyncNotifier<String?> {
       print(e);
       state = AsyncError(e, str);
     }
+  }
+
+  Future<UserPreference?> getUserPreference() async {
+    final result = await _authRepository.getPreference();
+    return result;
+  }
+
+  Future<UserPreference?> updateUserPreference({
+    required UserPreference preference,
+  }) async {
+    final result = await _authRepository.updatePreference(
+      preference: preference,
+    );
+    return result;
+  }
+
+  Future<UserPreference?> createUserPreference({
+    required UserPreference preference,
+  }) async {
+    final result = await _authRepository.createPreference(
+      preference: preference,
+    );
+    return result;
   }
 }
 

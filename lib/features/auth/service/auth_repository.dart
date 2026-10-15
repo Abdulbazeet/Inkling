@@ -1,5 +1,6 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
 import 'package:book/config/service/cache_keys.dart';
+import 'package:book/models/user_prefrence.dart';
 import 'package:book/models/users.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -63,10 +64,77 @@ class AuthRepository {
       await cacheRepository.save(CacheKeys.accessToken, accessToken);
       await cacheRepository.save(CacheKeys.refreshToken, refreshToken);
       await cacheRepository.save(CacheKeys.userData, userData);
+      await get
 
       return accessToken;
     } on DioException catch (error) {
       final message = error.response?.data?.toString() ?? 'Sign in failed';
+      throw Exception(message);
+    }
+  }
+
+  Future<UserPreference> createPreference({
+    required UserPreference preference,
+  }) async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final cacheRepository = CacheRepository();
+      dio.options.headers['Authorization'] =
+          'Bearer ${await cacheRepository.get(CacheKeys.accessToken)}';
+      final response = await dio.post<Map<String, dynamic>>(
+        '/api/v1/preferences',
+        data: preference.toMap(),
+      );
+      final data = UserPreference.fromMap(response.data!).toJson();
+      await cacheRepository.save(CacheKeys.userPreference, data);
+      return UserPreference.fromMap(response.data!);
+    } on DioException catch (error) {
+      final message =
+          error.response?.data?.toString() ?? 'Create preference failed';
+      throw Exception(message);
+    }
+  }
+
+  Future<UserPreference> updatePreference({
+    required UserPreference preference,
+  }) async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final cacheRepository = CacheRepository();
+      dio.options.headers['Authorization'] =
+          'Bearer ${await cacheRepository.get(CacheKeys.accessToken)}';
+      final response = await dio.put<Map<String, dynamic>>(
+        '/api/v1/preferences',
+        data: preference.toMap(),
+      );
+      final data = UserPreference.fromMap(response.data!).toJson();
+      await cacheRepository.save(CacheKeys.userPreference, data);
+      return UserPreference.fromMap(response.data!);
+    } on DioException catch (error) {
+      final message =
+          error.response?.data?.toString() ?? 'Update preference failed';
+      throw Exception(message);
+    }
+  }
+
+  Future<UserPreference> getPreference(
+   
+  ) async {
+    try {
+      final preferences = await SharedPreferences.getInstance();
+      final cacheRepository = CacheRepository();
+      dio.options.headers['Authorization'] =
+          'Bearer ${await cacheRepository.get(CacheKeys.accessToken)}';
+      final response = await dio.get<Map<String, dynamic>>(
+        '/api/v1/preferences',
+      
+      );
+      final data = UserPreference.fromMap(response.data!).toJson();
+      await cacheRepository.save(CacheKeys.userPreference, data);
+      return UserPreference.fromMap(response.data!);
+    } on DioException catch (error) {
+      final message =
+          error.response?.data?.toString() ?? 'Get preference failed';
       throw Exception(message);
     }
   }

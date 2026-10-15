@@ -70,31 +70,6 @@ class _PreferenceState extends ConsumerState<Preference> {
                         ),
                       ),
                     ),
-                    // SizedBox(height: 20),
-                    // SizedBox(
-                    //   width: double.infinity,
-                    //   child: Text(
-                    //     'Favourite authors',
-                    //     textAlign: .start,
-                    //     style: TextStyle(fontWeight: .bold),
-                    //   ),
-                    // ),
-                    // if (favAuthors.isNotEmpty || favAuthors != [])
-                    //   Wrap(
-                    //     spacing: 5,
-                    //     runSpacing: 5,
-                    //     children: List.generate(
-                    //       favAuthors.length,
-                    //       (index) => Chip(
-                    //         label: Text(favAuthors[index]),
-                    //         onDeleted: () {
-                    //           setState(() {
-                    //             favAuthors.removeAt(index);
-                    //           });
-                    //         },
-                    //       ),
-                    //     ),
-                    //   ),
 
                     SizedBox(height: 40),
                     SizedBox(
