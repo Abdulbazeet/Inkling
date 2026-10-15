@@ -1,4 +1,6 @@
 import 'package:book/common/app_theme.dart';
+import 'package:book/features/auth/service/auth_notifier.dart';
+import 'package:book/models/user_prefrence.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -24,6 +26,35 @@ class _PreferenceState extends ConsumerState<Preference> {
   List<String> selectedGenres = [];
   List<String> favAuthors = [];
   bool selected = false;
+  bool isLoading = false;
+
+  Future<void> navigateToScreenTime() async {
+    setState(() {
+      isLoading = true;
+    });
+
+    final prefs = ref.read(authNotifierProvider.notifier);
+    final preference = UserPreference(
+      created_at: DateTime.now(),
+      updated_at: DateTime.now(),
+      genre: selectedGenres,
+    );
+
+    try {
+      await prefs.createUserPreference(preference: preference);
+      if (!mounted) return;
+      print('done');
+      context.go('/screen-time');
+    } catch (e) {
+      print('Error creating user preference: $e');
+      // Handle error if needed
+    } finally {
+      setState(() {
+        isLoading = false;
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -75,11 +106,19 @@ class _PreferenceState extends ConsumerState<Preference> {
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton(
-                        onPressed: () {
-                          context.go('/screen-time');
-                          // Handle the selected genres and favorite authors
-                        },
-                        child: Text('Continue'),
+                        onPressed: isLoading
+                            ? null
+                            : () async {
+                                await navigateToScreenTime();
+                                // Handle the selected genres and favorite authors
+                              },
+                        child: isLoading
+                            ? SizedBox(
+                                height: 24,
+                                width: 24,
+                                child: CircularProgressIndicator(),
+                              )
+                            : Text('Continue'),
                       ),
                     ),
                   ],

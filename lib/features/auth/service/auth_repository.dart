@@ -89,76 +89,52 @@ class AuthRepository {
   Future<UserPreference> updatePreference({
     required UserPreference preference,
   }) async {
-    try {
-      final token = await _cacheRepository.get(CacheKeys.accessToken);
+    final response = await authorizedRequest<Map<String, dynamic>>(
+      request: (accessToken) {
+        return dio.put<Map<String, dynamic>>(
+          '/api/v1/preferences',
+          data: preference.toMap(),
+          options: Options(headers: {'Authorization': 'Bearer $accessToken'}),
+        );
+      },
+    );
 
-      if (token == null || token.isEmpty) {
-        throw Exception('You are not signed in');
-      }
+    final result = UserPreference.fromMap(response.data!);
 
-      final response = await dio.put<Map<String, dynamic>>(
-        '/api/v1/preferences',
-        data: preference.toMap(),
-        options: Options(headers: {'Authorization': 'Bearer $token'}),
-      );
+    await _cacheRepository.save(CacheKeys.userPreference, result.toJson());
 
-      final updatedPreference = UserPreference.fromMap(response.data!);
-
-      await _cacheRepository.save(
-        CacheKeys.userPreference,
-        updatedPreference.toJson(),
-      );
-
-      return updatedPreference;
-    } on DioException catch (error) {
-      final message =
-          error.response?.data?.toString() ?? 'Update preference failed';
-      throw Exception(message);
-    }
+    return result;
   }
 
   Future<UserPreference> createPreference({
     required UserPreference preference,
   }) async {
-    try {
-      final token = await _cacheRepository.get(CacheKeys.accessToken);
+    final response = await authorizedRequest<Map<String, dynamic>>(
+      request: (accessToken) {
+        return dio.post<Map<String, dynamic>>(
+          '/api/v1/preferences',
+          data: preference.toMap(),
+          options: Options(headers: {'Authorization': 'Bearer $accessToken'}),
+        );
+      },
+    );
 
-      if (token == null || token.isEmpty) {
-        throw Exception('You are not signed in');
-      }
+    final result = UserPreference.fromMap(response.data!);
 
-      final response = await dio.post<Map<String, dynamic>>(
-        '/api/v1/preferences',
-        data: preference.toMap(),
-        options: Options(headers: {'Authorization': 'Bearer $token'}),
-      );
+    await _cacheRepository.save(CacheKeys.userPreference, result.toJson());
 
-      final updatedPreference = UserPreference.fromMap(response.data!);
-
-      await _cacheRepository.save(
-        CacheKeys.userPreference,
-        updatedPreference.toJson(),
-      );
-
-      return updatedPreference;
-    } on DioException catch (error) {
-      final message =
-          error.response?.data?.toString() ?? 'Create preference failed';
-      throw Exception(message);
-    }
+    return result;
   }
 
   Future<UserPreference?> getPreference() async {
-    final token = await _cacheRepository.get(CacheKeys.accessToken);
-
-    if (token == null || token.isEmpty) {
-      throw Exception('You are not signed in');
-    }
-
     try {
-      final response = await dio.get<Map<String, dynamic>>(
-        '/api/v1/preferences',
-        options: Options(headers: {'Authorization': 'Bearer $token'}),
+      final response = await authorizedRequest<Map<String, dynamic>>(
+        request: (accessToken) {
+          return dio.get<Map<String, dynamic>>(
+            '/api/v1/preferences',
+            options: Options(headers: {'Authorization': 'Bearer $accessToken'}),
+          );
+        },
       );
 
       final preference = UserPreference.fromMap(response.data!);
@@ -174,9 +150,85 @@ class AuthRepository {
         return null;
       }
 
-      final message =
-          error.response?.data?.toString() ?? 'Get preference failed';
-      throw Exception(message);
+      rethrow;
+    }
+  }
+
+  Future<bool> refreshSession() async {
+    final refreshToken = await _cacheRepository.get(CacheKeys.refreshToken);
+
+    if (refreshToken == null || refreshToken.isEmpty) {
+      return false;
+    }
+
+    try {
+      final refreshDio = Dio(
+        BaseOptions(
+          baseUrl: 'http://10.0.2.2:8080',
+          headers: {
+            'Accept': 'application/json',
+            'Content-Type': 'application/json',
+          },
+        ),
+      );
+
+      final response = await refreshDio.post<Map<String, dynamic>>(
+        '/api/v1/auth/refresh',
+        data: {'refresh_token': refreshToken},
+      );
+
+      final data = response.data!;
+
+      final newAccessToken = data[CacheKeys.accessToken] as String;
+      final newRefreshToken = data[CacheKeys.refreshToken] as String;
+
+      await _cacheRepository.save(CacheKeys.accessToken, newAccessToken);
+
+      await _cacheRepository.save(CacheKeys.refreshToken, newRefreshToken);
+
+      return true;
+    } on DioException {
+      await _clearSession();
+      return false;
+    }
+  }
+
+  Future<void> _clearSession() async {
+    await _cacheRepository.remove(CacheKeys.accessToken);
+    await _cacheRepository.remove(CacheKeys.refreshToken);
+    await _cacheRepository.remove(CacheKeys.userData);
+    await _cacheRepository.remove(CacheKeys.userPreference);
+  }
+
+  Future<Response<T>> authorizedRequest<T>({
+    required Future<Response<T>> Function(String accessToken) request,
+  }) async {
+    var accessToken = await _cacheRepository.get(CacheKeys.accessToken);
+
+    if (accessToken == null || accessToken.isEmpty) {
+      throw Exception('You are not signed in');
+    }
+
+    try {
+      return await request(accessToken);
+    } on DioException catch (error) {
+      if (error.response?.statusCode != 401) {
+        rethrow;
+      }
+
+      final refreshed = await refreshSession();
+
+      if (!refreshed) {
+        rethrow;
+      }
+
+      accessToken = await _cacheRepository.get(CacheKeys.accessToken);
+
+      if (accessToken == null || accessToken.isEmpty) {
+        throw Exception('Your session has expired');
+      }
+
+      return request(accessToken);
     }
   }
 }
