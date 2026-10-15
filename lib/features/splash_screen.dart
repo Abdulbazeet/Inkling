@@ -2,6 +2,7 @@
 
 import 'package:book/config/service/cache_keys.dart';
 import 'package:book/config/service/cache_repository.dart';
+import 'package:book/models/user_prefrence.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -17,9 +18,22 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   Future<void> checkAccessToken() async {
     final cacheRepository = ref.read(cacheRepositoryProvider);
     final accessToken = await cacheRepository.get(CacheKeys.accessToken);
+    final String? userPreference = await cacheRepository.get(
+      CacheKeys.userPreference,
+    );
+    final UserPreference? preference = userPreference != null
+        ? UserPreference.fromJson(userPreference)
+        : null;
+
+    final String? dailyGoal = preference?.daily_goal;
 
     Future.delayed(const Duration(seconds: 3), () {
       if (accessToken != null) {
+        if (dailyGoal != null && dailyGoal.isNotEmpty) {
+          context.go('/main-screen', extra: false);
+        } else {
+          context.go('/preference');
+        }
         context.go('/main-screen', extra: false);
       } else {
         context.go('/onboard');
@@ -30,16 +44,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    // final cacheRepository = ref.read(cacheRepositoryProvider);
-    // final accessToken = await cacheRepository.get('access_token');
 
-    // Future.delayed(const Duration(seconds: 3), () {
-    //   if (accessToken != null) {
-    //     context.go('/home');
-    //   } else {
-    //     context.go('/onboard');
-    //   }
-    // });
     checkAccessToken();
   }
 
