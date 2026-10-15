@@ -39,14 +39,15 @@ class UserPreference {
       daily_goal: map['daily_goal'] != null
           ? map['daily_goal'] as String
           : null,
-      reminder_time: map['reminder_time'] != null
-          ? DateTime.fromMillisecondsSinceEpoch(map['reminder_time'] as int)
-          : null,
+
       premium_type: map['premium_type'] != null
           ? map['premium_type'] as String
           : null,
-      created_at: DateTime.fromMillisecondsSinceEpoch(map['created_at'] as int),
-      updated_at: DateTime.fromMillisecondsSinceEpoch(map['updated_at'] as int),
+      created_at: parseDateTime(map['created_at']),
+      updated_at: parseDateTime(map['updated_at']),
+      reminder_time: map['reminder_time'] != null
+          ? parseDateTime(map['reminder_time'])
+          : null,
       genre: List<String>.from((map['genre'] as List<String>)),
     );
   }
@@ -74,5 +75,27 @@ class UserPreference {
       updated_at: updated_at ?? this.updated_at,
       genre: genre ?? this.genre,
     );
+  }
+
+  //
+  static DateTime parseDateTime(dynamic value) {
+    if (value is int) {
+      return DateTime.fromMillisecondsSinceEpoch(value);
+    }
+
+    if (value is String) {
+      final parsed = DateTime.tryParse(value);
+
+      if (parsed != null) {
+        return parsed;
+      }
+
+      final milliseconds = int.tryParse(value);
+      if (milliseconds != null) {
+        return DateTime.fromMillisecondsSinceEpoch(milliseconds);
+      }
+    }
+
+    throw FormatException('Invalid date value: $value');
   }
 }
