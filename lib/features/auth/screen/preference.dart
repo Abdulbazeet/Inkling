@@ -1,6 +1,8 @@
 import 'package:book/common/app_theme.dart';
+import 'package:book/config/widget/snack_bar.dart';
 import 'package:book/features/auth/service/auth_notifier.dart';
 import 'package:book/models/user_prefrence.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -27,6 +29,8 @@ class _PreferenceState extends ConsumerState<Preference> {
   List<String> favAuthors = [];
   bool selected = false;
   bool isLoading = false;
+  bool showSnackBar = false;
+  String text = '';
 
   Future<void> navigateToScreenTime() async {
     setState(() {
@@ -45,13 +49,18 @@ class _PreferenceState extends ConsumerState<Preference> {
       if (!mounted) return;
       print('done');
       context.go('/screen-time');
-    } catch (e) {
-      print('Error creating user preference: $e');
-      // Handle error if needed
-    } finally {
+    } catch (e, stackTrace) {
+      if (!mounted) return;
       setState(() {
-        isLoading = false;
+        text = "Error creating user preference: $e";
+        showSnackBar = true;
       });
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoading = false;
+        });
+      }
     }
   }
 
@@ -59,73 +68,87 @@ class _PreferenceState extends ConsumerState<Preference> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
-        child: SizedBox.expand(
-          child: Padding(
-            padding: EdgeInsets.all(20),
-            child: Center(
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: .center,
-                  children: [
-                    Text(
-                      'What do you love to read?',
-                      style: AppType.wordmark(context.colors.textPrimary),
-                    ),
-                    SizedBox(height: 20),
-                    Text('Pick a few. You can change this anytime.'),
-                    SizedBox(height: 10),
-                    Wrap(
-                      spacing: 5,
-                      runSpacing: 5,
-                      children: List.generate(
-                        genre.length,
-                        (index) => ChoiceChip(
-                          showCheckmark: false,
-                          label: Text(
-                            genre[index],
-                            style: TextStyle(fontSize: 13),
-                          ),
-                          selected: selectedGenres.contains(genre[index]),
-                          onSelected: (selected) {
-                            if (selected) {
-                              setState(() {
-                                selectedGenres.add(genre[index]);
-                              });
-                            } else {
-                              setState(() {
-                                selectedGenres.remove(genre[index]);
-                              });
-                            }
-                          },
-                          checkmarkColor: context.colors.textPrimary,
+        child: Stack(
+          children: [
+            SizedBox.expand(
+              child: Padding(
+                padding: EdgeInsets.all(20),
+                child: Center(
+                  child: SingleChildScrollView(
+                    child: Column(
+                      crossAxisAlignment: .center,
+                      children: [
+                        Text(
+                          'What do you love to read?',
+                          style: AppType.wordmark(context.colors.textPrimary),
                         ),
-                      ),
-                    ),
-
-                    SizedBox(height: 40),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        onPressed: isLoading
-                            ? null
-                            : () async {
-                                await navigateToScreenTime();
-                                // Handle the selected genres and favorite authors
+                        SizedBox(height: 20),
+                        Text('Pick a few. You can change this anytime.'),
+                        SizedBox(height: 10),
+                        Wrap(
+                          spacing: 5,
+                          runSpacing: 5,
+                          children: List.generate(
+                            genre.length,
+                            (index) => ChoiceChip(
+                              showCheckmark: false,
+                              label: Text(
+                                genre[index],
+                                style: TextStyle(fontSize: 13),
+                              ),
+                              selected: selectedGenres.contains(genre[index]),
+                              onSelected: (selected) {
+                                if (selected) {
+                                  setState(() {
+                                    selectedGenres.add(genre[index]);
+                                  });
+                                } else {
+                                  setState(() {
+                                    selectedGenres.remove(genre[index]);
+                                  });
+                                }
                               },
-                        child: isLoading
-                            ? SizedBox(
-                                height: 24,
-                                width: 24,
-                                child: CircularProgressIndicator(),
-                              )
-                            : Text('Continue'),
-                      ),
+                              checkmarkColor: context.colors.textPrimary,
+                            ),
+                          ),
+                        ),
+
+                        SizedBox(height: 40),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            onPressed: isLoading
+                                ? null
+                                : () async {
+                                    await navigateToScreenTime();
+                                    // Handle the selected genres and favorite authors
+                                  },
+                            child: isLoading
+                                ? SizedBox(
+                                    height: 24,
+                                    width: 24,
+                                    child: CircularProgressIndicator(),
+                                  )
+                                : Text('Continue'),
+                          ),
+                        ),
+                      ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
+            if (showSnackBar)
+              SnackBarWidget(
+                text: text,
+                backgroundColor: Colors.red,
+                onDismissed: () {
+                  setState(() {
+                    showSnackBar = false;
+                  });
+                },
+              ),
+          ],
         ),
       ),
     );

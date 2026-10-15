@@ -8,17 +8,17 @@ class UserPreference {
   final DateTime? reminder_time;
   final bool is_premium = false;
   final String? premium_type;
-  final DateTime created_at;
+  final DateTime? created_at;
   final DateTime updated_at;
-  final List<String> genre;
+  List<String>? genre = [];
   UserPreference({
     this.user_id,
     this.daily_goal,
     this.reminder_time,
     this.premium_type,
-    required this.created_at,
+    this.created_at,
     required this.updated_at,
-    required this.genre,
+    this.genre,
   });
 
   Map<String, dynamic> toMap() {
@@ -27,7 +27,7 @@ class UserPreference {
       'daily_goal': daily_goal,
       'reminder_time': reminder_time?.millisecondsSinceEpoch,
       'premium_type': premium_type,
-      'created_at': created_at.millisecondsSinceEpoch,
+      'created_at': created_at?.millisecondsSinceEpoch,
       'updated_at': updated_at.millisecondsSinceEpoch,
       'genre': genre,
     };
@@ -43,12 +43,14 @@ class UserPreference {
       premium_type: map['premium_type'] != null
           ? map['premium_type'] as String
           : null,
-      created_at: parseDateTime(map['created_at']),
+      created_at: map['created_at'] != null
+          ? parseDateTime(map['created_at'])
+          : null,
       updated_at: parseDateTime(map['updated_at']),
       reminder_time: map['reminder_time'] != null
           ? parseDateTime(map['reminder_time'])
           : null,
-      genre: List<String>.from((map['genre'] as List<String>)),
+      genre: List<String>.from(map['genre'] ?? []),
     );
   }
 

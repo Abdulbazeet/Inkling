@@ -11,6 +11,7 @@ type Preference struct {
 	PremiumType   *string    `json:"premium_type,omitempty"`
 	CreatedAt     time.Time  `json:"created_at"`
 	UpdatedAt     time.Time  `json:"updated_at"`
+	Genre         []string   `json:"genre"`
 }
 
 type Request struct {
@@ -19,4 +20,5 @@ type Request struct {
 	ReminderTime  *time.Time `json:"reminder_time"`
 	IsPremium     *bool      `json:"is_premium"`
 	PremiumType   *string    `json:"premium_type"`
+	Genre         []string   `json:"genre"`
 }

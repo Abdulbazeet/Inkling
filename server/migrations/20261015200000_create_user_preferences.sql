@@ -6,6 +6,7 @@ CREATE TABLE user_preferences (
     reminder_time TIMESTAMPTZ,
     is_premium BOOLEAN NOT NULL DEFAULT false,
     premium_type TEXT,
+    genre TEXT[] NOT NULL DEFAULT '{}',
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     CONSTRAINT premium_type_required CHECK (
