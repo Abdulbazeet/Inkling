@@ -66,11 +66,11 @@ class AuthRepository {
       await cacheRepository.save(CacheKeys.userData, userData);
       var preference = await getPreference();
       try {
-        final String? dailyGoal = preference.daily_goal;
+        final String? dailyGoal = preference?.daily_goal;
         if (dailyGoal != null) {
           await cacheRepository.save(
             CacheKeys.userPreference,
-            preference.toJson(),
+            preference!.toJson(),
           );
         }
       } on DioException catch (error) {
@@ -148,14 +148,14 @@ class AuthRepository {
     }
   }
 
-  Future<UserPreference> getPreference() async {
+  Future<UserPreference?> getPreference() async {
+    final token = await _cacheRepository.get(CacheKeys.accessToken);
+
+    if (token == null || token.isEmpty) {
+      throw Exception('You are not signed in');
+    }
+
     try {
-      final token = await _cacheRepository.get(CacheKeys.accessToken);
-
-      if (token == null || token.isEmpty) {
-        throw Exception('You are not signed in');
-      }
-
       final response = await dio.get<Map<String, dynamic>>(
         '/api/v1/preferences',
         options: Options(headers: {'Authorization': 'Bearer $token'}),
@@ -170,6 +170,10 @@ class AuthRepository {
 
       return preference;
     } on DioException catch (error) {
+      if (error.response?.statusCode == 404) {
+        return null;
+      }
+
       final message =
           error.response?.data?.toString() ?? 'Get preference failed';
       throw Exception(message);

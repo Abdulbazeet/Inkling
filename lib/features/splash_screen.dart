@@ -2,7 +2,9 @@
 
 import 'package:book/config/service/cache_keys.dart';
 import 'package:book/config/service/cache_repository.dart';
+import 'package:book/features/auth/service/auth_repository.dart';
 import 'package:book/models/user_prefrence.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,29 +18,48 @@ class SplashScreen extends ConsumerStatefulWidget {
 
 class _SplashScreenState extends ConsumerState<SplashScreen> {
   Future<void> checkAccessToken() async {
+    await Future.delayed(const Duration(seconds: 3));
+
+    if (!mounted) return;
+
     final cacheRepository = ref.read(cacheRepositoryProvider);
     final accessToken = await cacheRepository.get(CacheKeys.accessToken);
-    final String? userPreference = await cacheRepository.get(
-      CacheKeys.userPreference,
-    );
-    final UserPreference? preference = userPreference != null
-        ? UserPreference.fromJson(userPreference)
-        : null;
 
-    final String? dailyGoal = preference?.daily_goal;
+    if (accessToken == null || accessToken.isEmpty) {
+      if (!mounted) return;
+      context.go('/onboard');
+      return;
+    }
 
-    Future.delayed(const Duration(seconds: 3), () {
-      if (accessToken != null) {
-        if (dailyGoal != null && dailyGoal.isNotEmpty) {
-          context.go('/main-screen', extra: false);
-        } else {
-          context.go('/preference');
-        }
-        context.go('/main-screen', extra: false);
-      } else {
-        context.go('/onboard');
+    try {
+      final authRepository = ref.read(authRepositoryProvider);
+      final preference = await authRepository.getPreference();
+
+      if (!mounted) return;
+
+      if (preference == null ||
+          preference.daily_goal == null ||
+          preference.daily_goal!.isEmpty) {
+        context.go('/preference');
+        return;
       }
-    });
+
+      context.go('/main-screen', extra: false);
+    } on DioException catch (error) {
+      if (!mounted) return;
+
+      if (error.response?.statusCode == 401) {
+        await cacheRepository.remove(CacheKeys.accessToken);
+        await cacheRepository.remove(CacheKeys.refreshToken);
+        await cacheRepository.remove(CacheKeys.userPreference);
+
+        if (!mounted) return;
+        context.go('/onboard');
+        return;
+      }
+
+      // Keep the user on splash or show an error/retry screen for server errors.
+    }
   }
 
   @override
