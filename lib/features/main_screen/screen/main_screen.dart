@@ -1,6 +1,7 @@
 import 'package:book/features/ask/screen/ask_screen.dart';
 import 'package:book/features/home/screen/home_screen.dart';
 import 'package:book/features/libarary/screen/library_screen.dart';
+import 'package:book/features/main_screen/widget/bottom_bar.dart';
 import 'package:book/features/profile/screen/profile_screen.dart';
 import 'package:book/features/search/screen/search_screen.dart';
 import 'package:bottom_navigator/bottom_navigator.dart';
@@ -32,13 +33,12 @@ class _MainScreenState extends ConsumerState<MainScreen> {
   List<Widget> screens = [
     const HomeScreen(),
     const LibraryScreen(),
-
     const AskScreen(),
     const SearchScreen(),
     const ProfileScreen(),
   ];
 
-  int index = 0;
+  int currentIndex = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -46,10 +46,20 @@ class _MainScreenState extends ConsumerState<MainScreen> {
       body: SafeArea(
         child: Stack(
           children: [
-            Positioned.fill(child: screens[index]),
+            Positioned.fill(child: screens[currentIndex]),
             Align(
               alignment: .bottomCenter,
-              child: FloatingNavBottomBar(items: [], currentIndex: index),
+              child: Container(
+                color: Colors.transparent,
+                child: BottomBar(
+                  currentIndex: currentIndex,
+                  onTap: (p0) {
+                    setState(() {
+                      currentIndex = p0;
+                    });
+                  },
+                ),
+              ),
             ),
           ],
         ),

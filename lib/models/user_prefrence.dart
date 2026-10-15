@@ -4,7 +4,7 @@ import 'dart:convert';
 class UserPreference {
   final String? user_id;
   final String? daily_goal;
-  final bool daily_reminder = false;
+  bool? daily_reminder = true;
   final DateTime? reminder_time;
   final bool is_premium = false;
   final String? premium_type;
@@ -14,6 +14,7 @@ class UserPreference {
   UserPreference({
     this.user_id,
     this.daily_goal,
+    this.daily_reminder,
     this.reminder_time,
     this.premium_type,
     this.created_at,
@@ -25,10 +26,10 @@ class UserPreference {
     return <String, dynamic>{
       'user_id': user_id,
       'daily_goal': daily_goal,
-      'reminder_time': reminder_time?.millisecondsSinceEpoch,
+      'reminder_time': reminder_time?.toUtc().toIso8601String(),
       'premium_type': premium_type,
-      'created_at': created_at?.millisecondsSinceEpoch,
-      'updated_at': updated_at.millisecondsSinceEpoch,
+      'created_at': created_at?.toUtc().toIso8601String(),
+      'updated_at': updated_at.toUtc().toIso8601String(),
       'genre': genre,
     };
   }
