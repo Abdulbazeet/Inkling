@@ -5,6 +5,7 @@ import 'package:book/config/service/cache_repository.dart';
 import 'package:book/features/auth/service/auth_repository.dart';
 import 'package:book/models/user_prefrence.dart';
 import 'package:dio/dio.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -17,23 +18,28 @@ class SplashScreen extends ConsumerStatefulWidget {
 }
 
 class _SplashScreenState extends ConsumerState<SplashScreen> {
-  Future<void> checkAccessToken() async {
+  Future<void> routeCheck() async {
     await Future.delayed(const Duration(seconds: 3));
 
     if (!mounted) return;
 
-    final cacheRepository = ref.read(cacheRepositoryProvider);
-    final accessToken = await cacheRepository.get(CacheKeys.accessToken);
+    FirebaseAuth auth = FirebaseAuth.instance;
 
-    if (accessToken == null || accessToken.isEmpty) {
+    final cacheRepository = ref.read(cacheRepositoryProvider);
+    var user = auth.currentUser;
+    if (user == null) {
       if (!mounted) return;
       context.go('/onboard');
       return;
     }
 
     try {
-      final authRepository = ref.read(authRepositoryProvider);
-      final preference = await authRepository.getPreference();
+      final preferenceString = await cacheRepository.get(
+        CacheKeys.userPreference,
+      );
+      UserPreference? preference = preferenceString != null
+          ? UserPreference.fromJson(preferenceString)
+          : null;
 
       if (!mounted) return;
 
@@ -66,7 +72,7 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
   void initState() {
     super.initState();
 
-    checkAccessToken();
+    routeCheck();
   }
 
   @override
