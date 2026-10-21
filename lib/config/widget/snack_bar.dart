@@ -62,29 +62,33 @@ class _SnackBarWidgetState extends ConsumerState<SnackBarWidget>
 
   @override
   Widget build(BuildContext context) {
-    return SlideTransition(
-      position: _dropAnimation,
-      child: Container(
-        height: 50,
-        padding: const EdgeInsets.all(15),
-        margin: const EdgeInsets.symmetric(horizontal: 30).copyWith(top: 20),
-        decoration: BoxDecoration(
-          color: widget.backgroundColor,
-          borderRadius: BorderRadius.circular(10),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.1),
-              blurRadius: 10,
-              offset: const Offset(0, 5),
+    return Positioned(
+      top: 20,
+      left: 30,
+      right: 30,
+      child: SlideTransition(
+        position: _dropAnimation,
+        child: Container(
+          padding: const EdgeInsets.all(15),
+          decoration: BoxDecoration(
+            color: widget.backgroundColor,
+            borderRadius: BorderRadius.circular(10),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.1),
+                blurRadius: 10,
+                offset: const Offset(0, 5),
+              ),
+            ],
+          ),
+          alignment: Alignment.center,
+          child: Text(
+            widget.text,
+            textAlign: .center,
+            style: context.text.bodyMedium?.copyWith(
+              color: context.colors.bg,
+              fontWeight: FontWeight.bold,
             ),
-          ],
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          widget.text,
-          style: context.text.bodyMedium?.copyWith(
-            color: context.colors.bg,
-            fontWeight: FontWeight.bold,
           ),
         ),
       ),

@@ -34,10 +34,10 @@ class _SignInState extends ConsumerState<SignIn> {
 
     ref.listenManual(authNotifierProvider, (previous, next) {
       if (next is AsyncData<String?>) {
-        final accessToken = next.value;
+        final email = next.value;
 
-        if (accessToken != null) {
-         context.go('/preference');
+        if (email == emailController.text) {
+          context.go('/preference');
         }
       } else if (next is AsyncError) {
         setState(() {

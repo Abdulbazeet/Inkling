@@ -74,22 +74,7 @@ class AuthRepository {
         await cacheRepository.save(CacheKeys.userData, userData.toJson());
       }
 
-      // await cacheRepository.save(CacheKeys.userData, userData);
-      // var preference = await getPreference();
-      // try {
-      //   final String? dailyGoal = preference?.daily_goal;
-      //   if (dailyGoal != null) {
-      //     await cacheRepository.save(
-      //       CacheKeys.userPreference,
-      //       preference!.toJson(),
-      //     );
-      //   }
-      // } on DioException catch (error) {
-      //   final message =
-      //       error.response?.data?.toString() ??
-      //       'Trouble fetching user preference';
-      //   throw Exception(message);
-      // }
+    
       return userCredential.user!.email!;
       // return accessToken;
     } on FirebaseAuthException catch (error) {

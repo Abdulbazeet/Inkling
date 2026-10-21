@@ -64,7 +64,6 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
         return;
       }
 
-      // Keep the user on splash or show an error/retry screen for server errors.
     }
   }
 
