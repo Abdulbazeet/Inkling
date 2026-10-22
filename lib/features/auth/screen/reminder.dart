@@ -50,13 +50,14 @@ class _ReminderState extends ConsumerState<Reminder> {
     });
 
     final prefs = ref.read(authNotifierProvider.notifier);
-    final preference = UserPreference(
-      updated_at: DateTime.now(),
-      reminder_time: reminderTime,
-      daily_reminder: reminderEnabled,
-    );
+
     try {
-      await prefs.updateUserPreference(preference: preference);
+      await prefs.updateUserPreference(
+        changes: {
+          'reminder_time': reminderTime.millisecondsSinceEpoch,
+          'daily_reminder': reminderEnabled,
+        },
+      );
       if (!mounted) return;
       context.go('/main-screen');
     } catch (e, stackTrace) {

@@ -25,13 +25,15 @@ class _ScreenTimeState extends ConsumerState<ScreenTime> {
       isLoading = true;
     });
     final prefs = ref.read(authNotifierProvider.notifier);
-    final preference = UserPreference(
-      updated_at: DateTime.now(),
+    UserPreference preference = UserPreference();
 
-      daily_goal: dailyGoal[selectedIndex],
-    );
     try {
-      await prefs.updateUserPreference(preference: preference);
+      await prefs.updateUserPreference(
+        changes: {
+          'updated_at': DateTime.now().millisecondsSinceEpoch,
+          'daily_goal': dailyGoal[selectedIndex],
+        },
+      );
       if (!mounted) return;
       context.go('/reminder');
     } catch (e, stackTrace) {

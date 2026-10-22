@@ -38,14 +38,15 @@ class _PreferenceState extends ConsumerState<Preference> {
     });
 
     final prefs = ref.read(authNotifierProvider.notifier);
-    final preference = UserPreference(
-      created_at: DateTime.now(),
-      updated_at: DateTime.now(),
-      genre: selectedGenres,
-    );
 
     try {
-      await prefs.createUserPreference(preference: preference);
+      await prefs.createUserPreference(
+        changes: {
+          'created_at': DateTime.now().millisecondsSinceEpoch,
+          'updated_at': DateTime.now().millisecondsSinceEpoch,
+          'genre': selectedGenres,
+        },
+      );
       if (!mounted) return;
       print('done');
       context.go('/screen-time');

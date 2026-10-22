@@ -33,7 +33,7 @@ class AuthRepository {
       Users userData = Users(
         id: user.uid,
         email: user.email,
-        created_at: user.metadata.creationTime,
+        created_at: DateTime.now(),
       );
 
       firestore.collection('users').doc(user.uid).set(userData.toMap());
@@ -72,9 +72,18 @@ class AuthRepository {
         final userData = Users.fromMap(data);
 
         await cacheRepository.save(CacheKeys.userData, userData.toJson());
+      } else {
+        final userData = Users(
+          id: user.uid,
+          email: user.email,
+          created_at: DateTime.now(),
+        );
+
+        firestore.collection('users').doc(user.uid).set(userData.toMap());
+
+        await cacheRepository.save(CacheKeys.userData, userData.toJson());
       }
 
-    
       return userCredential.user!.email!;
       // return accessToken;
     } on FirebaseAuthException catch (error) {
@@ -83,63 +92,63 @@ class AuthRepository {
     }
   }
 
-  Future<UserPreference?> updatePreference({
-    required UserPreference preference,
+  Future<String> updatePreference({
+    required Map<String, dynamic> changes,
   }) async {
     try {
-      final cacheRepository = CacheRepository();
-      FirebaseAuth auth = FirebaseAuth.instance;
-      var user = auth.currentUser;
+      final user = FirebaseAuth.instance.currentUser;
+
       if (user == null) {
-        return null;
+        throw Exception('You must be signed in.');
       }
-      FirebaseFirestore firestore = FirebaseFirestore.instance;
 
-      final userPref = await firestore
-          .collection('preferences')
-          .doc(user.uid)
-          .get();
+      final firestore = FirebaseFirestore.instance;
+      final docRef = firestore.collection('preferences').doc(user.uid);
 
-      final data = userPref.data();
+      // Update only the fields supplied by the screen.
+      await docRef.set({
+        ...changes,
+        'user_id': user.uid,
+      }, SetOptions(merge: true));
 
-      if (userPref.exists && data != null) {
-        preference = UserPreference.fromMap(data);
+      // Fetch the complete, updated preference.
+      final snapshot = await docRef.get();
+      final data = snapshot.data();
 
-        await firestore
-            .collection('preferences')
-            .doc(user.uid)
-            .update(preference.toMap());
+      if (data == null) {
+        return 'No data found for user preference.';
       }
-      final uP = await firestore.collection('preferences').doc(user.uid).get();
 
-      final d = uP.data();
+      final updatedPreference = UserPreference.fromMap(data);
 
-      preference = UserPreference.fromMap(d!);
-      await cacheRepository.save(CacheKeys.userPreference, preference.toJson());
+      await _cacheRepository.save(
+        CacheKeys.userPreference,
+        updatedPreference.toJson(),
+      );
 
-      return preference;
+      return "Successfully updated user preference.";
     } on FirebaseException catch (error) {
-      final message = error.message ?? 'Error updating user preference';
-      throw Exception(message);
+      throw Exception(error.message ?? 'Error updating user preference');
     }
   }
 
-  Future<UserPreference?> createPreference({
-    required UserPreference preference,
+  Future<String> createPreference({
+    required Map<String, dynamic> changes,
   }) async {
     try {
       FirebaseAuth auth = FirebaseAuth.instance;
       var user = auth.currentUser;
       if (user == null) {
-        return null;
+        return Exception('User not found').toString();
       }
+
       FirebaseFirestore firestore = FirebaseFirestore.instance;
 
-      await firestore
-          .collection('preferences')
-          .doc(user.uid)
-          .set(preference.toMap());
-      return preference;
+      await firestore.collection('preferences').doc(user.uid).set({
+        ...changes,
+        'user_id': user.uid,
+      }, SetOptions(merge: true));
+      return "Successfully created user preference.";
     } on FirebaseException catch (error) {
       final message = error.message ?? 'Error creating user preference';
       throw Exception(message);

@@ -43,21 +43,17 @@ class AuthNotifier extends AsyncNotifier<String?> {
     return result;
   }
 
-  Future<UserPreference?> updateUserPreference({
-    required UserPreference preference,
+  Future<String> updateUserPreference({
+    required Map<String, dynamic> changes,
   }) async {
-    final result = await _authRepository.updatePreference(
-      preference: preference,
-    );
+    final result = await _authRepository.updatePreference(changes: changes);
     return result;
   }
 
-  Future<UserPreference?> createUserPreference({
-    required UserPreference preference,
+  Future<String> createUserPreference({
+    required Map<String, dynamic> changes,
   }) async {
-    final result = await _authRepository.createPreference(
-      preference: preference,
-    );
+    final result = await _authRepository.createPreference(changes: changes);
     return result;
   }
 }

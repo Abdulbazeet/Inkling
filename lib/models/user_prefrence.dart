@@ -9,7 +9,7 @@ class UserPreference {
   final bool is_premium = false;
   final String? premium_type;
   final DateTime? created_at;
-  final DateTime updated_at;
+  final DateTime? updated_at;
   List<String>? genre = [];
   UserPreference({
     this.user_id,
@@ -18,7 +18,7 @@ class UserPreference {
     this.reminder_time,
     this.premium_type,
     this.created_at,
-    required this.updated_at,
+    this.updated_at,
     this.genre,
   });
 
@@ -29,7 +29,7 @@ class UserPreference {
       'reminder_time': reminder_time?.toUtc().toIso8601String(),
       'premium_type': premium_type,
       'created_at': created_at?.toUtc().toIso8601String(),
-      'updated_at': updated_at.toUtc().toIso8601String(),
+      'updated_at': updated_at?.toUtc().toIso8601String(),
       'genre': genre,
     };
   }
@@ -47,7 +47,9 @@ class UserPreference {
       created_at: map['created_at'] != null
           ? parseDateTime(map['created_at'])
           : null,
-      updated_at: parseDateTime(map['updated_at']),
+      updated_at: map['updated_at'] != null
+          ? parseDateTime(map['updated_at'])
+          : null,
       reminder_time: map['reminder_time'] != null
           ? parseDateTime(map['reminder_time'])
           : null,
@@ -63,6 +65,7 @@ class UserPreference {
   UserPreference copyWith({
     String? user_id,
     String? daily_goal,
+    bool? daily_reminder,
     DateTime? reminder_time,
     String? premium_type,
     DateTime? created_at,
@@ -72,6 +75,7 @@ class UserPreference {
     return UserPreference(
       user_id: user_id ?? this.user_id,
       daily_goal: daily_goal ?? this.daily_goal,
+      daily_reminder: daily_reminder ?? this.daily_reminder,
       reminder_time: reminder_time ?? this.reminder_time,
       premium_type: premium_type ?? this.premium_type,
       created_at: created_at ?? this.created_at,
