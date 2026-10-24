@@ -2,6 +2,11 @@ import 'package:book/common/app_theme.dart';
 import 'package:book/config/service/cache_keys.dart';
 import 'package:book/config/service/cache_repository.dart';
 import 'package:book/features/auth/service/auth_notifier.dart';
+import 'package:book/features/home/widgets/continue_reading_widget.dart'
+    show ContinueReadingWidget;
+import 'package:book/features/home/widgets/recap_widget.dart';
+import 'package:book/features/home/widgets/streak_widget.dart';
+import 'package:book/models/user_prefrence.dart';
 import 'package:book/models/users.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -29,6 +34,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     return email[0].toUpperCase();
   }
 
+  Future<String> dailyGoal() async {
+    final cache = ref.read(cacheRepositoryProvider);
+    final prefs = await cache.get(CacheKeys.userPreference);
+
+    if (prefs == null) return "/ 20 mins";
+
+    final preference = UserPreference.fromJson(prefs);
+    return "/ ${preference.daily_goal}mins";
+  }
+
   @override
   Widget build(BuildContext context) {
     var height = MediaQuery.of(context).size.height;
@@ -43,7 +58,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               right: 0,
               child: Container(
                 width: double.infinity,
-                height: height * 0.35,
+                height: height * 0.30,
                 padding: EdgeInsets.all(20).copyWith(bottom: 0),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
@@ -57,6 +72,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ),
                 ),
                 child: Column(
+                  crossAxisAlignment: .center,
                   children: [
                     Row(
                       mainAxisAlignment: .spaceBetween,
@@ -116,16 +132,53 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                       ],
                     ),
+                    //  SizedBox(height: 10),
+                    Text(
+                      "Today's reading",
+                      style: AppType.subhead(context.colors.textPrimary),
+                    ),
+                    // SizedBox(height: 10),
+                    Row(
+                      mainAxisAlignment: .center,
+
+                      children: [
+                        Text(
+                          "0 ",
+                          style: AppType.heroNumber(context.colors.textPrimary),
+                        ),
+                        FutureBuilder<String>(
+                          future: dailyGoal(),
+                          builder: (context, snapshot) {
+                            final character =
+                                snapshot.connectionState ==
+                                    ConnectionState.waiting
+                                ? '-'
+                                : snapshot.data ?? '-';
+
+                            return Center(
+                              child: Text(
+                                character,
+                                style: AppType.subhead(
+                                  context.colors.textPrimary,
+                                ).copyWith(fontWeight: .bold),
+                                textAlign: TextAlign.center,
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: 20),
+                    StreakWidget(),
                   ],
                 ),
               ),
             ),
-            Positioned(
-              top: height * 0.30,
-              left: 0,
-              right: 0,
+            Positioned.fill(
+              top: height * 0.25,
               child: Container(
-                height: double.infinity,
+                //  height: double.infinity,
+                padding: EdgeInsets.all(20),
                 width: double.infinity,
                 decoration: BoxDecoration(
                   color: context.colors.bg,
@@ -133,6 +186,39 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     left: Radius.circular(30),
                     right: Radius.circular(30),
                   ),
+                ),
+                child: Column(
+                  children: [
+                    RecapWidget(),
+                    SizedBox(height: 30),
+                    Row(
+                      mainAxisAlignment: .spaceBetween,
+                      children: [
+                        Text(
+                          "Continue reading",
+                          style: context.text.bodyLarge?.copyWith(
+                            fontWeight: .bold,
+                          ),
+                        ),
+                        Text("See all"),
+                      ],
+                    ),
+                    SizedBox(height: 10),
+                    ContinueReadingWidget(),
+                    SizedBox(height: 30),
+                    Row(
+                      mainAxisAlignment: .spaceBetween,
+                      children: [
+                        Text(
+                          "Trending books",
+                          style: context.text.bodyLarge?.copyWith(
+                            fontWeight: .bold,
+                          ),
+                        ),
+                        Text("See all"),
+                      ],
+                    ),
+                  ],
                 ),
               ),
             ),
