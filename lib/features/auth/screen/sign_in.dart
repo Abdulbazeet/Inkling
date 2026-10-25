@@ -1,6 +1,7 @@
 import 'package:book/common/app_theme.dart';
 import 'package:book/config/widget/snack_bar.dart';
 import 'package:book/features/auth/service/auth_notifier.dart';
+import 'package:book/models/user_prefrence.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -22,6 +23,24 @@ class _SignInState extends ConsumerState<SignIn> {
   bool obscurePassword = true;
   String text = '';
   Color color = Colors.red;
+
+  Future<void> routeCheck() async {
+    if (!mounted) return;
+
+    var authNotifier = ref.watch(authNotifierProvider.notifier);
+    UserPreference? pref = await authNotifier.getUserPreference();
+
+    if (pref != null &&
+        pref.daily_goal != null &&
+        pref.daily_goal!.isNotEmpty) {
+      context.go('/main-screen', extra: true);
+      return;
+    } else {
+      context.go('/preference');
+      return;
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -37,7 +56,7 @@ class _SignInState extends ConsumerState<SignIn> {
         final email = next.value;
 
         if (email == emailController.text) {
-          context.go('/preference');
+          routeCheck();
         }
       } else if (next is AsyncError) {
         setState(() {

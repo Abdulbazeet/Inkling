@@ -25,7 +25,7 @@ class _OnboardScreenState extends ConsumerState<OnboardScreen> {
             mainAxisAlignment: .center,
             children: [
               SizedBox(
-                height: 400,
+                height: 420,
                 child: PageView(
                   onPageChanged: (int index) {
                     setState(() {

@@ -2,6 +2,7 @@
 
 import 'package:book/config/service/cache_keys.dart';
 import 'package:book/config/service/cache_repository.dart';
+import 'package:book/features/auth/service/auth_notifier.dart';
 import 'package:book/features/auth/service/auth_repository.dart';
 import 'package:book/models/user_prefrence.dart';
 import 'package:dio/dio.dart';
@@ -46,6 +47,14 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
       if (preference == null ||
           preference.daily_goal == null ||
           preference.daily_goal!.isEmpty) {
+        var authNotifier = ref.watch(authNotifierProvider.notifier);
+        UserPreference? pref = await authNotifier.getUserPreference();
+        if (pref != null &&
+            pref.daily_goal != null &&
+            pref.daily_goal!.isNotEmpty) {
+          context.go('/main-screen', extra: true);
+          return;
+        }
         context.go('/preference');
         return;
       }
@@ -63,7 +72,6 @@ class _SplashScreenState extends ConsumerState<SplashScreen> {
         context.go('/onboard');
         return;
       }
-
     }
   }
 
