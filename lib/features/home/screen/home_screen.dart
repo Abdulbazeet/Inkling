@@ -1,11 +1,15 @@
 import 'package:book/common/app_theme.dart';
+import 'package:book/config/service/books_notifier.dart';
 import 'package:book/config/service/cache_keys.dart';
 import 'package:book/config/service/cache_repository.dart';
 import 'package:book/features/auth/service/auth_notifier.dart';
+import 'package:book/features/home/widgets/book_row_loading.dart';
+import 'package:book/features/home/widgets/book_row_widget.dart';
 import 'package:book/features/home/widgets/continue_reading_widget.dart'
     show ContinueReadingWidget;
 import 'package:book/features/home/widgets/recap_widget.dart';
 import 'package:book/features/home/widgets/streak_widget.dart';
+import 'package:book/models/books.dart';
 import 'package:book/models/user_prefrence.dart';
 import 'package:book/models/users.dart';
 import 'package:flutter/material.dart';
@@ -42,6 +46,38 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
     final preference = UserPreference.fromJson(prefs);
     return "/ ${preference.daily_goal}mins";
+  }
+
+  List<Book>? trendingBooks;
+  List<Book>? popularBooks;
+
+  Future<void> _loadBooks() async {
+    try {
+      await ref.read(bookNotifierProvider.future);
+
+      final notifier = ref.read(bookNotifierProvider.notifier);
+
+      final results = await Future.wait([
+        notifier.fetchTrendingBooks(),
+        notifier.fetchPopularBooks(),
+      ]);
+
+      if (!mounted) return;
+
+      setState(() {
+        trendingBooks = results[0];
+        popularBooks = results[1];
+      });
+    } catch (e, st) {
+      debugPrint('Failed to load books: $e');
+      debugPrintStack(stackTrace: st);
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _loadBooks();
   }
 
   @override
@@ -187,38 +223,59 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     right: Radius.circular(30),
                   ),
                 ),
-                child: Column(
-                  children: [
-                    RecapWidget(),
-                    SizedBox(height: 30),
-                    Row(
-                      mainAxisAlignment: .spaceBetween,
-                      children: [
-                        Text(
-                          "Continue reading",
-                          style: context.text.bodyLarge?.copyWith(
-                            fontWeight: .bold,
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      RecapWidget(),
+                      SizedBox(height: 30),
+                      Row(
+                        mainAxisAlignment: .spaceBetween,
+                        children: [
+                          Text(
+                            "Continue reading",
+                            style: context.text.bodyLarge?.copyWith(
+                              fontWeight: .bold,
+                            ),
                           ),
-                        ),
-                        Text("See all"),
-                      ],
-                    ),
-                    SizedBox(height: 10),
-                    ContinueReadingWidget(),
-                    SizedBox(height: 30),
-                    Row(
-                      mainAxisAlignment: .spaceBetween,
-                      children: [
-                        Text(
-                          "Trending books",
-                          style: context.text.bodyLarge?.copyWith(
-                            fontWeight: .bold,
+                          Text("See all"),
+                        ],
+                      ),
+                      SizedBox(height: 10),
+                      ContinueReadingWidget(),
+                      SizedBox(height: 30),
+                      Row(
+                        mainAxisAlignment: .spaceBetween,
+                        children: [
+                          Text(
+                            "Trending books",
+                            style: context.text.bodyLarge?.copyWith(
+                              fontWeight: .bold,
+                            ),
                           ),
-                        ),
-                        Text("See all"),
-                      ],
-                    ),
-                  ],
+                          Text("See all"),
+                        ],
+                      ),
+                      trendingBooks == null
+                          ? BookRowLoading()
+                          : BookRowWidget(books: trendingBooks!),
+                      SizedBox(height: 30),
+                      Row(
+                        mainAxisAlignment: .spaceBetween,
+                        children: [
+                          Text(
+                            "Popular books",
+                            style: context.text.bodyLarge?.copyWith(
+                              fontWeight: .bold,
+                            ),
+                          ),
+                          Text("See all"),
+                        ],
+                      ),
+                      popularBooks == null
+                          ? BookRowLoading()
+                          : BookRowWidget(books: popularBooks!),
+                    ],
+                  ),
                 ),
               ),
             ),
