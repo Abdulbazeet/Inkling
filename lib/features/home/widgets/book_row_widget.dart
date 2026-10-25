@@ -1,3 +1,4 @@
+import 'package:book/common/app_theme.dart';
 import 'package:book/models/books.dart';
 import 'package:flutter/material.dart';
 
@@ -24,14 +25,15 @@ class BookRowWidget extends StatelessWidget {
         maxCrossAxisExtent: 220,
         mainAxisSpacing: 12,
         crossAxisSpacing: 12,
-        childAspectRatio: 0.68,
+        childAspectRatio: 0.60,
       ),
       itemBuilder: (context, index) {
         final book = books[index];
 
         return Container(
           decoration: BoxDecoration(
-            color: Theme.of(context).cardColor,
+            color: context.colors.surface,
+            //    color: Theme.of(context).cardColor,
             borderRadius: BorderRadius.circular(16),
             boxShadow: [
               BoxShadow(
@@ -47,13 +49,13 @@ class BookRowWidget extends StatelessWidget {
             children: [
               // Cover image: approximately half of the card.
               Expanded(
-                flex: 5,
+                flex: 32,
                 child: SizedBox(
                   width: double.infinity,
                   child: book.coverUrl != null && book.coverUrl!.isNotEmpty
                       ? Image.network(
                           book.coverUrl!,
-                          fit: BoxFit.cover,
+                          fit: BoxFit.contain,
                           alignment: Alignment.topCenter,
                           errorBuilder: (context, error, stackTrace) {
                             return _buildCoverPlaceholder(context);
