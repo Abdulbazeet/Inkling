@@ -9,6 +9,8 @@ class BookRowWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final height = MediaQuery.of(context).size.height;
+    final width = MediaQuery.of(context).size.width;
     if (books.isEmpty) {
       return Padding(
         padding: EdgeInsets.symmetric(vertical: 30).copyWith(bottom: 0),
@@ -20,12 +22,12 @@ class BookRowWidget extends StatelessWidget {
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.all(12),
-      itemCount: books.length,
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 220,
+      itemCount: books.length > 10 ? 10 : books.length,
+      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: width * 0.5,
         mainAxisSpacing: 12,
         crossAxisSpacing: 12,
-        childAspectRatio: 0.60,
+        childAspectRatio: height / 1600,
       ),
       itemBuilder: (context, index) {
         final book = books[index];
@@ -34,7 +36,7 @@ class BookRowWidget extends StatelessWidget {
           decoration: BoxDecoration(
             color: context.colors.surface,
             //    color: Theme.of(context).cardColor,
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(25),
             boxShadow: [
               BoxShadow(
                 color: Colors.black.withValues(alpha: 0.06),
@@ -48,14 +50,19 @@ class BookRowWidget extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // Cover image: approximately half of the card.
-              Expanded(
-                flex: 32,
-                child: SizedBox(
-                  width: double.infinity,
+              Container(
+                height: height * 0.19,
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(25),
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(10),
                   child: book.coverUrl != null && book.coverUrl!.isNotEmpty
                       ? Image.network(
                           book.coverUrl!,
-                          fit: BoxFit.contain,
+                          fit: BoxFit.fill,
                           alignment: Alignment.topCenter,
                           errorBuilder: (context, error, stackTrace) {
                             return _buildCoverPlaceholder(context);
@@ -67,7 +74,7 @@ class BookRowWidget extends StatelessWidget {
 
               // Book details.
               Expanded(
-                flex: 5,
+                //  flex: 5,
                 child: Padding(
                   padding: const EdgeInsets.all(10),
                   child: Column(

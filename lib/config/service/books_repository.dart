@@ -79,7 +79,6 @@ class BooksRepository {
               'cover_i,edition_count,subject,isbn',
         },
       );
-     
 
       final data = response.data as Map<String, dynamic>;
       final docs = data['docs'] as List<dynamic>? ?? [];
@@ -125,7 +124,7 @@ class BooksRepository {
       await _cacheRepository.save(CacheKeys.trendingBook, cacheData);
 
       return books;
-   } on DioException catch (error, stackTrace) {
+    } on DioException catch (error, stackTrace) {
       debugPrint('TRENDING REQUEST FAILED');
       debugPrint('URL: ${error.requestOptions.uri}');
       debugPrint('HTTP status: ${error.response?.statusCode}');
@@ -240,7 +239,7 @@ class BooksRepository {
       );
 
       return books;
-  } on DioException catch (error, stackTrace) {
+    } on DioException catch (error, stackTrace) {
       debugPrint('TRENDING REQUEST FAILED');
       debugPrint('URL: ${error.requestOptions.uri}');
       debugPrint('HTTP status: ${error.response?.statusCode}');
@@ -256,6 +255,8 @@ class BooksRepository {
       rethrow;
     }
   }
+
+
 }
 
 final booksRepositoryProvider = Provider<BooksRepository>((ref) {
