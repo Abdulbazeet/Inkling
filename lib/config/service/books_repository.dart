@@ -263,6 +263,75 @@ class BooksRepository {
       rethrow;
     }
   }
+
+  Future<List<Book>> searchBook({required String title}) async {
+    try {
+      // 1. Read the cache first.
+
+      // 3. Cache is missing or expired. Fetch from Open Library.
+      final response = await _dio.get(
+        '/search.json',
+        queryParameters: {
+          'title': title,
+          'limit': 20,
+          'fields':
+              'key,title,author_name,first_publish_year,'
+              'cover_i,edition_count,subject,isbn,description',
+        },
+      );
+
+      final data = response.data as Map<String, dynamic>;
+      final docs = data['docs'] as List<dynamic>? ?? [];
+      // 4. Convert Open Library JSON into your unified Book model.
+      final books = docs.map((item) {
+        final json = Map<String, dynamic>.from(item as Map);
+
+        final key = json['key'] as String?;
+        final coverId = json['cover_i'] as int?;
+
+        return Book.fromMap({
+          'title': json['title'],
+          'authors': json['author_name'],
+          'description': json['description'] is String
+              ? json['description']
+              : (json['description'] is Map<String, dynamic>
+                    ? json['description']['value']
+                    : null),
+          'coverUrl': coverId == null
+              ? null
+              : 'https://covers.openlibrary.org/b/id/$coverId-L.jpg',
+          'languages': null,
+          'subjects': json['subject'],
+          'firstPublishYear': json['first_publish_year'],
+          'publishDate': null,
+          'publishers': null,
+          'isbn': json['isbn'],
+          'pageCount': null,
+          'editionCount': json['edition_count'],
+          'openLibraryWorkId': key?.startsWith('/works/') == true
+              ? key!.split('/').last
+              : null,
+          'openLibraryEditionId': key?.startsWith('/books/') == true
+              ? key!.split('/').last
+              : null,
+          'openLibraryCoverId': coverId,
+          'source': 'open_library',
+        });
+      }).toList();
+
+      return books;
+    } on DioException catch (error, stackTrace) {
+      debugPrint('TRENDING REQUEST FAILED');
+      debugPrint('URL: ${error.requestOptions.uri}');
+      debugPrint('HTTP status: ${error.response?.statusCode}');
+      debugPrint('Response body: ${error.response?.data}');
+      debugPrint('Dio error type: ${error.type}');
+      debugPrint('Error message: ${error.message}');
+      debugPrintStack(stackTrace: stackTrace);
+
+      rethrow;
+    }
+  }
 }
 
 final booksRepositoryProvider = Provider<BooksRepository>((ref) {
@@ -270,3 +339,4 @@ final booksRepositoryProvider = Provider<BooksRepository>((ref) {
 
   return BooksRepository(cacheRepository);
 });
+
