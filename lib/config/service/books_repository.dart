@@ -76,7 +76,7 @@ class BooksRepository {
           'limit': 20,
           'fields':
               'key,title,author_name,first_publish_year,'
-              'cover_i,edition_count,subject,isbn',
+              'cover_i,edition_count,subject,isbn,description',
         },
       );
 
@@ -92,7 +92,11 @@ class BooksRepository {
         return Book.fromMap({
           'title': json['title'],
           'authors': json['author_name'],
-          'description': null,
+          'description': json['description'] is String
+              ? json['description']
+              : (json['description'] is Map<String, dynamic>
+                    ? json['description']['value']
+                    : null),
           'coverUrl': coverId == null
               ? null
               : 'https://covers.openlibrary.org/b/id/$coverId-L.jpg',
@@ -187,7 +191,7 @@ class BooksRepository {
           'limit': 20,
           'fields':
               'key,title,author_name,first_publish_year,'
-              'cover_i,edition_count,subject,isbn,'
+              'cover_i,edition_count,subject,isbn,description'
               'ratings_average',
         },
       );
@@ -206,7 +210,11 @@ class BooksRepository {
         return Book.fromMap({
           'title': json['title'],
           'authors': json['author_name'],
-          'description': null,
+          'description': json['description'] is String
+              ? json['description']
+              : (json['description'] is Map<String, dynamic>
+                    ? json['description']['value']
+                    : null),
           'coverUrl': coverId == null
               ? null
               : 'https://covers.openlibrary.org/b/id/$coverId-L.jpg',
@@ -255,8 +263,6 @@ class BooksRepository {
       rethrow;
     }
   }
-
-
 }
 
 final booksRepositoryProvider = Provider<BooksRepository>((ref) {

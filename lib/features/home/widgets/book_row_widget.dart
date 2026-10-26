@@ -1,6 +1,7 @@
 import 'package:book/common/app_theme.dart';
 import 'package:book/models/books.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 class BookRowWidget extends StatelessWidget {
   final List<Book> books;
@@ -32,103 +33,112 @@ class BookRowWidget extends StatelessWidget {
       itemBuilder: (context, index) {
         final book = books[index];
 
-        return Container(
-          decoration: BoxDecoration(
-            color: context.colors.surface,
-            //    color: Theme.of(context).cardColor,
-            borderRadius: BorderRadius.circular(25),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.06),
-                blurRadius: 6,
-                offset: const Offset(0, 3),
-              ),
-            ],
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Cover image: approximately half of the card.
-              Container(
-                height: height * 0.19,
-                width: double.infinity,
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(25),
+        return GestureDetector(
+          onTap: () {
+            context.push('/book-details', extra: book);
+          },
+          child: Container(
+            decoration: BoxDecoration(
+              color: context.colors.surface,
+              //    color: Theme.of(context).cardColor,
+              borderRadius: BorderRadius.circular(25),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.06),
+                  blurRadius: 6,
+                  offset: const Offset(0, 3),
                 ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(10),
-                  child: book.coverUrl != null && book.coverUrl!.isNotEmpty
-                      ? Image.network(
-                          book.coverUrl!,
-                          fit: BoxFit.fill,
-                          alignment: Alignment.topCenter,
-                          errorBuilder: (context, error, stackTrace) {
-                            return _buildCoverPlaceholder(context);
-                          },
-                        )
-                      : _buildCoverPlaceholder(context),
-                ),
-              ),
-
-              // Book details.
-              Expanded(
-                //  flex: 5,
-                child: Padding(
+              ],
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Cover image: approximately half of the card.
+                Container(
+                  height: height * 0.19,
+                  width: double.infinity,
                   padding: const EdgeInsets.all(10),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        book.title?.trim().isNotEmpty == true
-                            ? book.title!
-                            : 'Untitled',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.titleSmall
-                            ?.copyWith(fontWeight: FontWeight.w600),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        book.authors?.isNotEmpty == true
-                            ? book.authors!.join(', ')
-                            : 'Unknown author',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).textTheme.bodySmall?.color
-                              ?.withValues(alpha: 0.7),
-                        ),
-                      ),
-                      const Spacer(),
-                      if (book.pageCount != null && book.pageCount! > 0)
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.menu_book_outlined,
-                              size: 14,
-                              color: Theme.of(context)
-                                  .textTheme
-                                  .bodySmall
-                                  ?.color,
-                            ),
-                            const SizedBox(width: 4),
-                            Flexible(
-                              child: Text(
-                                '${book.pageCount} pages',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: Theme.of(context).textTheme.bodySmall,
-                              ),
-                            ),
-                          ],
-                        ),
-                    ],
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(25),
+                  ),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: book.coverUrl != null && book.coverUrl!.isNotEmpty
+                        ? Image.network(
+                            book.coverUrl!,
+                            fit: BoxFit.fill,
+                            alignment: Alignment.topCenter,
+                            errorBuilder: (context, error, stackTrace) {
+                              return _buildCoverPlaceholder(context);
+                            },
+                          )
+                        : _buildCoverPlaceholder(context),
                   ),
                 ),
-              ),
-            ],
+
+                // Book details.
+                Expanded(
+                  //  flex: 5,
+                  child: Padding(
+                    padding: const EdgeInsets.all(10),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          book.title?.trim().isNotEmpty == true
+                              ? book.title!
+                              : 'Untitled',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.titleSmall
+                              ?.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          book.authors?.isNotEmpty == true
+                              ? book.authors!.join(', ')
+                              : 'Unknown author',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(
+                                color: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.color
+                                    ?.withValues(alpha: 0.7),
+                              ),
+                        ),
+                        const Spacer(),
+                        if (book.pageCount != null && book.pageCount! > 0)
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.menu_book_outlined,
+                                size: 14,
+                                color: Theme.of(context)
+                                    .textTheme
+                                    .bodySmall
+                                    ?.color,
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  '${book.pageCount} pages',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Theme.of(context).textTheme.bodySmall,
+                                ),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         );
       },

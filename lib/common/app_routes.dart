@@ -2,6 +2,7 @@ import 'package:book/features/ask/screen/ask_screen.dart';
 import 'package:book/features/auth/screen/preference.dart';
 import 'package:book/features/auth/screen/reminder.dart';
 import 'package:book/features/auth/screen/screen_time.dart';
+import 'package:book/features/book-details/screen/book_details.dart';
 import 'package:book/features/home/screen/home_screen.dart';
 import 'package:book/features/libarary/screen/library_screen.dart';
 import 'package:book/features/main_screen/screen/main_screen.dart';
@@ -11,6 +12,7 @@ import 'package:book/features/onboard/screens/onboard_screen.dart';
 import 'package:book/features/profile/screen/profile_screen.dart';
 import 'package:book/features/search/screen/search_screen.dart';
 import 'package:book/features/splash_screen.dart';
+import 'package:book/models/books.dart';
 import 'package:go_router/go_router.dart';
 
 class AppRoutes {
@@ -81,6 +83,13 @@ class AppRoutes {
         path: '/profile',
         builder: (context, state) {
           return ProfileScreen();
+        },
+      ),
+      GoRoute(
+        path: '/book-details',
+        builder: (context, state) {
+          final book = state.extra as Book;
+          return BookDetails(book: book);
         },
       ),
     ],

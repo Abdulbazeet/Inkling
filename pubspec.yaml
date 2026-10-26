@@ -49,6 +49,7 @@ dependencies:
   cloud_firestore: ^7.0.0
   http: ^1.6.0
   shimmer: ^4.0.0
+  cached_network_image: ^4.0.5
 
 dev_dependencies:
   flutter_test:
