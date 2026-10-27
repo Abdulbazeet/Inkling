@@ -6,6 +6,7 @@ class CacheKeys {
   static final String readingDay = 'reading_day';
   static final String trendingBook = 'trending_book';
   static final String popularBook = 'popular-book';
+  static final String userLibrary = 'user-library';
 }
 
 

@@ -1,11 +1,16 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:book/config/service/cache_keys.dart';
 import 'package:book/config/service/cache_repository.dart';
 import 'package:book/models/books.dart';
+import 'package:book/models/user_library.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dio/dio.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
 
 class BooksRepository {
   final CacheRepository _cacheRepository;
@@ -248,13 +253,13 @@ class BooksRepository {
 
       return books;
     } on DioException catch (error, stackTrace) {
-        // debugPrint('TRENDING REQUEST FAILED');
-        // debugPrint('URL: ${error.requestOptions.uri}');
-        // debugPrint('HTTP status: ${error.response?.statusCode}');
-        // debugPrint('Response body: ${error.response?.data}');
-        // debugPrint('Dio error type: ${error.type}');
-        // debugPrint('Error message: ${error.message}');
-        // debugPrintStack(stackTrace: stackTrace);
+      // debugPrint('TRENDING REQUEST FAILED');
+      // debugPrint('URL: ${error.requestOptions.uri}');
+      // debugPrint('HTTP status: ${error.response?.statusCode}');
+      // debugPrint('Response body: ${error.response?.data}');
+      // debugPrint('Dio error type: ${error.type}');
+      // debugPrint('Error message: ${error.message}');
+      // debugPrintStack(stackTrace: stackTrace);
 
       if (cachedBooks != null && cachedBooks.isNotEmpty) {
         return cachedBooks;
@@ -321,7 +326,6 @@ class BooksRepository {
 
       return books;
     } on DioException catch (error, stackTrace) {
-      
       // debugPrint('TRENDING REQUEST FAILED');
       // debugPrint('URL: ${error.requestOptions.uri}');
       // debugPrint('HTTP status: ${error.response?.statusCode}');
@@ -459,6 +463,198 @@ class BooksRepository {
         .replaceAll(RegExp(r'[^a-z0-9\s]'), ' ')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
+  }
+
+  Future<UserLibrary> downloadBook({
+    required Book book,
+    void Function(int received, int total)? onProgress,
+  }) async {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      throw Exception('You must sign in to download books.');
+    }
+
+    final title = book.title;
+
+    if (title == null || title.trim().isEmpty) {
+      throw Exception('This book has no valid title.');
+    }
+
+    // Search Gutendex for the actual EPUB download.
+    final response = await Dio().get(
+      gutendexUrl,
+      queryParameters: {'search': title},
+      options: Options(
+        connectTimeout: const Duration(seconds: 15),
+        receiveTimeout: const Duration(seconds: 30),
+      ),
+    );
+
+    final data = Map<String, dynamic>.from(response.data as Map);
+    final results = data['results'] as List<dynamic>? ?? [];
+
+    Map<String, dynamic>? matchedBook;
+    String? epubUrl;
+
+    final requestedAuthors = (book.authors ?? <String>[])
+        .whereType<String>()
+        .where((author) => author.trim().isNotEmpty)
+        .toList();
+
+    for (final item in results) {
+      final candidate = Map<String, dynamic>.from(item as Map);
+      final candidateTitle = candidate['title'] as String? ?? '';
+
+      final candidateAuthors = (candidate['authors'] as List<dynamic>? ?? [])
+          .map((item) {
+            final author = Map<String, dynamic>.from(item as Map);
+            return author['name'] as String? ?? '';
+          })
+          .where((name) => name.isNotEmpty)
+          .toList();
+
+      final titleMatches = _titlesMatch(title, candidateTitle);
+
+      final authorMatches =
+          requestedAuthors.isEmpty ||
+          requestedAuthors.every(
+            (requestedAuthor) => candidateAuthors.any(
+              (candidateAuthor) =>
+                  _authorsMatch(requestedAuthor, candidateAuthor),
+            ),
+          );
+
+      final formats = Map<String, dynamic>.from(
+        candidate['formats'] as Map? ?? {},
+      );
+
+      final candidateEpubUrl = formats['application/epub+zip'] as String?;
+
+      if (titleMatches &&
+          authorMatches &&
+          candidateEpubUrl != null &&
+          candidateEpubUrl.isNotEmpty) {
+        matchedBook = candidate;
+        epubUrl = candidateEpubUrl;
+        break;
+      }
+    }
+
+    if (matchedBook == null || epubUrl == null) {
+      throw Exception('No matching EPUB was found for "$title".');
+    }
+
+    final rawId = matchedBook['id'];
+
+    if (rawId == null) {
+      throw Exception('Gutendex returned a book without an ID.');
+    }
+
+    final bookId = rawId.toString();
+
+    final libraryRef = FirebaseFirestore.instance
+        .collection('users')
+        .doc(user.uid)
+        .collection('library')
+        .doc(bookId);
+
+    // Preserve the existing reading progress if this book is
+    // already in the user's library.
+    final existingSnapshot = await libraryRef.get();
+    final existingData = existingSnapshot.data();
+
+    DateTime? parseDate(dynamic value) {
+      if (value is String) return DateTime.tryParse(value);
+      if (value is DateTime) return value;
+      return null;
+    }
+
+    final dateAdded = parseDate(existingData?['dateAdded']) ?? DateTime.now();
+
+    final currentPage = (existingData?['currentPage'] as num?)?.toInt() ?? 0;
+
+    final totalPages = (existingData?['totalPages'] as num?)?.toInt();
+
+    final progress = (existingData?['progress'] as num?)?.toDouble() ?? 0.0;
+
+    final lastReadAt = parseDate(existingData?['lastReadAt']);
+
+    final existingLocator = existingData?['locator'];
+
+    final locator = existingLocator is Map
+        ? Map<String, dynamic>.from(existingLocator)
+        : null;
+
+    // Prepare the app-private directory.
+    final appDirectory = await getApplicationDocumentsDirectory();
+
+    final booksDirectory = Directory('${appDirectory.path}/inkling_books');
+
+    if (!await booksDirectory.exists()) {
+      await booksDirectory.create(recursive: true);
+    }
+
+    final destinationPath = '${booksDirectory.path}/$bookId.epub';
+
+    final temporaryPath = '$destinationPath.part';
+
+    final destinationFile = File(destinationPath);
+    final temporaryFile = File(temporaryPath);
+
+    try {
+      if (await temporaryFile.exists()) {
+        await temporaryFile.delete();
+      }
+
+      // Download into a temporary file first.
+      await Dio().download(
+        epubUrl,
+        temporaryPath,
+        onReceiveProgress: onProgress,
+        options: Options(
+          followRedirects: true,
+          receiveTimeout: const Duration(minutes: 3),
+          validateStatus: (status) =>
+              status != null && status >= 200 && status < 300,
+        ),
+      );
+
+      if (!await temporaryFile.exists() || await temporaryFile.length() == 0) {
+        throw Exception('The downloaded EPUB file is empty.');
+      }
+
+      // Replace the previous EPUB only after the download succeeds.
+      if (await destinationFile.exists()) {
+        await destinationFile.delete();
+      }
+
+      await temporaryFile.rename(destinationPath);
+
+      final userLibrary = UserLibrary(
+        id: bookId,
+        book: book,
+        downloadUrl: epubUrl,
+        localFilePath: destinationPath,
+        currentPage: currentPage,
+        totalPages: totalPages,
+        progress: progress.clamp(0.0, 1.0).toDouble(),
+        locator: locator,
+        dateAdded: dateAdded,
+        lastReadAt: lastReadAt,
+      );
+
+      // Save metadata only. The EPUB and local path are not uploaded.
+      await libraryRef.set(userLibrary.toMap(), SetOptions(merge: true));
+
+      return userLibrary;
+    } catch (_) {
+      if (await temporaryFile.exists()) {
+        await temporaryFile.delete();
+      }
+
+      rethrow;
+    }
   }
 }
 
