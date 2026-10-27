@@ -6,40 +6,10 @@ class LoadingSearch extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // final width = MediaQuery.sizeOf(context).width;
-    // final itemWidth = width * 0.4;
-    // final itemHeight = itemWidth * 1.5;
-
-    // return SizedBox(
-    //   //   height: itemHeight + 20,
-    //   child: GridView.builder(
-    //     shrinkWrap: true,
-    //     physics: const NeverScrollableScrollPhysics(),
-    //     padding: const EdgeInsets.all(12),
-    //     itemCount: 4,
-    //     gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-    //       maxCrossAxisExtent: 220,
-    //       mainAxisSpacing: 12,
-    //       crossAxisSpacing: 12,
-    //       childAspectRatio: 0.68,
-    //     ),
-    //     itemBuilder: (context, index) {
-    //       return Shimmer.fromColors(
-    //         baseColor: Colors.grey.shade300,
-    //         highlightColor: Colors.grey.shade100,
-    //         child: Container(
-    //           decoration: BoxDecoration(
-    //             color: Colors.white,
-    //             borderRadius: BorderRadius.circular(20),
-    //           ),
-    //         ),
-    //       );
-    //     },
-    //   ),
-    // );
-
-    return ListView.separated(
+    return  ListView.separated(
       shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+
       itemBuilder: (context, index) {
         return Container(
           margin: EdgeInsets.only(bottom: 10),
@@ -53,7 +23,7 @@ class LoadingSearch extends StatelessWidget {
                   width: 80,
                   decoration: BoxDecoration(
                     color: Colors.white,
-                  //  borderRadius: BorderRadius.circular(20),
+                    //  borderRadius: BorderRadius.circular(20),
                   ),
                 ),
               ),
@@ -70,11 +40,11 @@ class LoadingSearch extends StatelessWidget {
                         height: 30,
                         decoration: BoxDecoration(
                           color: Colors.white,
-                        //  borderRadius: BorderRadius.circular(10),
+                          //  borderRadius: BorderRadius.circular(10),
                         ),
                       ),
                     ),
-                    SizedBox( height: 20),
+                    SizedBox(height: 20),
                     Shimmer.fromColors(
                       baseColor: Colors.grey.shade300,
                       highlightColor: Colors.grey.shade100,
@@ -83,7 +53,7 @@ class LoadingSearch extends StatelessWidget {
                         height: 30,
                         decoration: BoxDecoration(
                           color: Colors.white,
-                        //  borderRadius: BorderRadius.circular(10),
+                          //  borderRadius: BorderRadius.circular(10),
                         ),
                       ),
                     ),

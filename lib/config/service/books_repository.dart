@@ -129,13 +129,13 @@ class BooksRepository {
 
       return books;
     } on DioException catch (error, stackTrace) {
-      debugPrint('TRENDING REQUEST FAILED');
-      debugPrint('URL: ${error.requestOptions.uri}');
-      debugPrint('HTTP status: ${error.response?.statusCode}');
-      debugPrint('Response body: ${error.response?.data}');
-      debugPrint('Dio error type: ${error.type}');
-      debugPrint('Error message: ${error.message}');
-      debugPrintStack(stackTrace: stackTrace);
+      //   debugPrint('TRENDING REQUEST FAILED');
+      //   debugPrint('URL: ${error.requestOptions.uri}');
+      //   debugPrint('HTTP status: ${error.response?.statusCode}');
+      //   debugPrint('Response body: ${error.response?.data}');
+      //   debugPrint('Dio error type: ${error.type}');
+      // debugPrint('Error message: ${error.message}');
+      // debugPrintStack(stackTrace: stackTrace);
 
       if (cachedBooks != null && cachedBooks.isNotEmpty) {
         return cachedBooks;
@@ -205,7 +205,7 @@ class BooksRepository {
         final key = json['key'] as String?;
         final coverId = json['cover_i'] as int?;
 
-        print('yes');
+        // print('yes');
 
         return Book.fromMap({
           'title': json['title'],
@@ -248,13 +248,13 @@ class BooksRepository {
 
       return books;
     } on DioException catch (error, stackTrace) {
-      debugPrint('TRENDING REQUEST FAILED');
-      debugPrint('URL: ${error.requestOptions.uri}');
-      debugPrint('HTTP status: ${error.response?.statusCode}');
-      debugPrint('Response body: ${error.response?.data}');
-      debugPrint('Dio error type: ${error.type}');
-      debugPrint('Error message: ${error.message}');
-      debugPrintStack(stackTrace: stackTrace);
+        // debugPrint('TRENDING REQUEST FAILED');
+        // debugPrint('URL: ${error.requestOptions.uri}');
+        // debugPrint('HTTP status: ${error.response?.statusCode}');
+        // debugPrint('Response body: ${error.response?.data}');
+        // debugPrint('Dio error type: ${error.type}');
+        // debugPrint('Error message: ${error.message}');
+        // debugPrintStack(stackTrace: stackTrace);
 
       if (cachedBooks != null && cachedBooks.isNotEmpty) {
         return cachedBooks;
@@ -321,16 +321,144 @@ class BooksRepository {
 
       return books;
     } on DioException catch (error, stackTrace) {
-      debugPrint('TRENDING REQUEST FAILED');
-      debugPrint('URL: ${error.requestOptions.uri}');
-      debugPrint('HTTP status: ${error.response?.statusCode}');
-      debugPrint('Response body: ${error.response?.data}');
-      debugPrint('Dio error type: ${error.type}');
-      debugPrint('Error message: ${error.message}');
-      debugPrintStack(stackTrace: stackTrace);
+      
+      // debugPrint('TRENDING REQUEST FAILED');
+      // debugPrint('URL: ${error.requestOptions.uri}');
+      // debugPrint('HTTP status: ${error.response?.statusCode}');
+      // debugPrint('Response body: ${error.response?.data}');
+      // debugPrint('Dio error type: ${error.type}');
+      // debugPrint('Error message: ${error.message}');
+      // debugPrintStack(stackTrace: stackTrace);
 
       rethrow;
     }
+  }
+
+  Future<bool> hasEpubDownload({
+    required String title,
+    required List<String> authors,
+  }) async {
+    try {
+      final response = await Dio().get(
+        'https://gutendex.com/books/',
+        queryParameters: {'search': title},
+      );
+
+      final data = Map<String, dynamic>.from(response.data as Map);
+      final results = data['results'] as List<dynamic>? ?? [];
+
+      // debugPrint('Searching for title: $title');
+      // debugPrint('Gutendex total matches: ${data['count']}');
+      // debugPrint('Results on this page: ${results.length}');
+
+      for (final item in results) {
+        final book = Map<String, dynamic>.from(item as Map);
+
+        final resultTitle = book['title'] as String? ?? '';
+
+        final resultAuthors = (book['authors'] as List<dynamic>? ?? [])
+            .map((item) {
+              final author = Map<String, dynamic>.from(item as Map);
+              return author['name'] as String? ?? '';
+            })
+            .where((name) => name.isNotEmpty)
+            .toList();
+
+        final formats = Map<String, dynamic>.from(
+          book['formats'] as Map? ?? {},
+        );
+
+        final titleMatches = _titlesMatch(title, resultTitle);
+
+        // If authors were supplied, require every supplied author to match.
+        // If no authors were supplied, rely on the title comparison.
+        final normalizedRequestedAuthors = authors
+            .map(_normalizeBookText)
+            .where((author) => author.isNotEmpty)
+            .toList();
+
+        final authorMatches =
+            normalizedRequestedAuthors.isEmpty ||
+            normalizedRequestedAuthors.every(
+              (requestedAuthor) => resultAuthors.any(
+                (resultAuthor) => _authorsMatch(requestedAuthor, resultAuthor),
+              ),
+            );
+
+        final epubUrl = formats['application/epub+zip'];
+        final hasEpub = epubUrl is String && epubUrl.isNotEmpty;
+
+        // debugPrint('--- Gutendex candidate ---');
+        // debugPrint('Title: $resultTitle');
+        // debugPrint('Authors: $resultAuthors');
+        // debugPrint('Title matches: $titleMatches');
+        // debugPrint('Authors match: $authorMatches');
+        // debugPrint('Has EPUB: $hasEpub');
+
+        if (titleMatches && authorMatches && hasEpub) {
+          // debugPrint('EPUB FOUND: $epubUrl');
+          return true;
+        }
+      }
+
+      debugPrint('No matching book with EPUB found.');
+      return false;
+    } on DioException catch (error) {
+      // debugPrint('Gutendex EPUB check failed: ${error.message}');
+      // debugPrint('Status: ${error.response?.statusCode}');
+      // debugPrint('Response: ${error.response?.data}');
+      rethrow;
+    }
+  }
+
+  bool _titlesMatch(String requested, String result) {
+    final a = _normalizeBookText(requested);
+    final b = _normalizeBookText(result);
+
+    if (a.isEmpty || b.isEmpty) return false;
+    if (a == b) return true;
+
+    // Allow subtitle differences when the shorter title is a full
+    // phrase at the beginning of the longer title.
+    return a.startsWith('$b ') || b.startsWith('$a ');
+  }
+
+  bool _authorsMatch(String requested, String result) {
+    final a = _normalizeBookText(requested);
+    final b = _normalizeBookText(result);
+
+    if (a == b) return true;
+
+    // Handle names such as "Charlotte Brontë" and "Brontë, Charlotte".
+    final reversedA = _normalizeBookText(_reverseAuthorName(requested));
+    final reversedB = _normalizeBookText(_reverseAuthorName(result));
+
+    if (reversedA == b || reversedB == a) return true;
+
+    return false;
+  }
+
+  String _reverseAuthorName(String name) {
+    final parts = name.split(',');
+
+    if (parts.length != 2) return name;
+
+    return '${parts[1].trim()} ${parts[0].trim()}';
+  }
+
+  String _normalizeBookText(String value) {
+    return value
+        .toLowerCase()
+        .replaceAll(RegExp('[áàâäãå]'), 'a')
+        .replaceAll(RegExp('[éèêë]'), 'e')
+        .replaceAll(RegExp('[íìîï]'), 'i')
+        .replaceAll(RegExp('[óòôöõ]'), 'o')
+        .replaceAll(RegExp('[úùûü]'), 'u')
+        .replaceAll('ñ', 'n')
+        .replaceAll('ç', 'c')
+        .replaceAll(RegExp(r'[^a-z0-9\s]'), ' ')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
   }
 }
 
@@ -339,4 +467,3 @@ final booksRepositoryProvider = Provider<BooksRepository>((ref) {
 
   return BooksRepository(cacheRepository);
 });
-

@@ -64,6 +64,23 @@ class BooksNotifier extends AsyncNotifier<List<Book>> {
       return [];
     }
   }
+
+  Future<bool> getDownloadLink({
+    required String title,
+    required List<String> authors,
+  }) async {
+    try {
+      final link = await _booksRepository.hasEpubDownload(
+        authors: authors,
+        title: title,
+        //  bookId: bookId,
+      );
+      return link;
+    } catch (e, st) {
+      debugPrintStack(stackTrace: st);
+      return false;
+    }
+  }
 }
 
 final bookNotifierProvider = AsyncNotifierProvider<BooksNotifier, List<Book>>(

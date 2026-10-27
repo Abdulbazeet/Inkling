@@ -17,6 +17,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   final text = TextEditingController();
 
   List<Book>? trendingBooks;
+  List<Book>? bookResults;
 
   Future<void> _loadBooks() async {
     try {
@@ -43,6 +44,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   void initState() {
     super.initState();
     _loadBooks();
+    text.addListener(() {
+      setState(() {});
+    });
   }
 
   @override
@@ -73,10 +77,30 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                 )
                               : null,
                         ),
+                        onSubmitted: (_) async {
+                          setState(() {
+                            isSearching = true;
+                            isMainScreen = false;
+                          });
+
+                          final notifier = ref.read(
+                            bookNotifierProvider.notifier,
+                          );
+                          final results = await notifier.searchBooks(
+                            title: text.text,
+                          );
+
+                          if (!mounted) return;
+
+                          setState(() {
+                            bookResults = results;
+                            isSearching = false;
+                          });
+                        },
                       ),
                       SizedBox(height: 20),
                       Text(
-                        "Trending books",
+                        isMainScreen ? 'Trending books' : 'Searched results',
                         style: context.text.bodyLarge?.copyWith(
                           fontWeight: FontWeight.bold,
                         ),
@@ -88,7 +112,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                                 : const LoadingSearch()
                           : isSearching
                           ? LoadingSearch()
-                          : ListSearch(books: trendingBooks!),
+                          : ListSearch(books: bookResults!),
+
+                      SizedBox(height: 60),
                     ],
                   ),
                 ),

@@ -1,4 +1,5 @@
 import 'package:book/common/app_theme.dart';
+import 'package:book/config/service/books_notifier.dart';
 import 'package:book/models/books.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -14,6 +15,25 @@ class BookDetails extends ConsumerStatefulWidget {
 }
 
 class _BookDetailsState extends ConsumerState<BookDetails> {
+  bool? hasDownloadedLink;
+  Future<void> hasDownloadLink() async {
+    var link = await ref
+        .read(bookNotifierProvider.notifier)
+        .getDownloadLink(
+          authors: widget.book.authors!,
+          title: widget.book.title!,
+        );
+    setState(() {
+      hasDownloadedLink = link;
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    hasDownloadLink();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -47,13 +67,16 @@ class _BookDetailsState extends ConsumerState<BookDetails> {
                         ],
                       ),
                       SizedBox(height: 20),
-                      CachedNetworkImage(
-                        imageUrl: widget.book.coverUrl ?? '',
-                        placeholder: (context, url) => Container(
-                          alignment: .center,
-                          child: Image.network(url),
+                      Center(
+                        child: CachedNetworkImage(
+                          imageUrl: widget.book.coverUrl ?? '',
+                          placeholder: (context, url) => Container(
+                            alignment: .center,
+                            child: Image.network(url),
+                          ),
+                          errorWidget: (context, url, error) =>
+                              Icon(Icons.error),
                         ),
-                        errorWidget: (context, url, error) => Icon(Icons.error),
                       ),
                       SizedBox(height: 20),
                       Center(
@@ -78,27 +101,65 @@ class _BookDetailsState extends ConsumerState<BookDetails> {
                         width: double.infinity,
                         height: 60,
                         child: ElevatedButton(
-                          onPressed: () {},
-                          child: Text('Download Free EPUB'),
+                          onPressed:
+                              hasDownloadedLink != null ||
+                                  hasDownloadedLink == true
+                              ? () {}
+                              : null,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: hasDownloadedLink == true
+                                    ? context.colors.accent
+                                    : context.colors.accentSoft,
+                              ),
+                          child: hasDownloadedLink == null
+                              ? Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    SizedBox(
+                                      width: 20,
+                                      height: 20,
+                                      child: CircularProgressIndicator(
+                                        //  color: Colors.white,
+                                        //      strokeWidth: 2,
+                                      ),
+                                    ),
+                                    SizedBox(width: 10),
+                                    Text('Checking for download link...'),
+                                  ],
+                                )
+                              : hasDownloadedLink == false
+                              ? Text('No download link available')
+                              : Text('Download Free EPUB'),
                         ),
                       ),
                       SizedBox(height: 20),
                       Text("Genre", style: context.text.titleLarge),
                       Wrap(
-                        children: widget.book.subjects!
-                            .map(
-                              (subject) => Padding(
-                                padding: const EdgeInsets.all(4.0),
-                                child: Chip(label: Text(subject)),
-                              ),
-                            )
-                            .toList(),
+                        children: widget.book.subjects != null
+                            ? widget.book.subjects!
+                                  .map(
+                                    (subject) => Padding(
+                                      padding: const EdgeInsets.all(4.0),
+                                      child: Chip(label: Text(subject)),
+                                    ),
+                                  )
+                                  .toList()
+                            : [],
                       ),
+                      if (widget.book.subjects == null)
+                        Center(
+                          child: Text(
+                            "No genre available",
+                            //  style: context.text.bodyLarge,
+                          ),
+                        ),
                       SizedBox(height: 20),
                       Text("About", style: context.text.titleLarge),
                       SizedBox(height: 10),
-                      Text(
-                        widget.book.description ?? "No description available",
+                      Center(
+                        child: Text(
+                          widget.book.description ?? "No description available",
+                        ),
                       ),
                     ],
                   ),
