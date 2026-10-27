@@ -1,5 +1,7 @@
 import 'package:book/models/books.dart';
 
+const Object _notProvided = Object();
+
 class UserLibrary {
   final String id;
   final Book book;
@@ -35,11 +37,11 @@ class UserLibrary {
     String? downloadUrl,
     String? localFilePath,
     int? currentPage,
-    int? totalPages,
+    Object? totalPages = _notProvided,
     double? progress,
-    Map<String, dynamic>? locator,
+    Object? locator = _notProvided,
     DateTime? dateAdded,
-    DateTime? lastReadAt,
+    Object? lastReadAt = _notProvided,
   }) {
     return UserLibrary(
       id: id ?? this.id,
@@ -47,21 +49,27 @@ class UserLibrary {
       downloadUrl: downloadUrl ?? this.downloadUrl,
       localFilePath: localFilePath ?? this.localFilePath,
       currentPage: currentPage ?? this.currentPage,
-      totalPages: totalPages ?? this.totalPages,
+      totalPages: identical(totalPages, _notProvided)
+          ? this.totalPages
+          : totalPages as int?,
       progress: (progress ?? this.progress).clamp(0.0, 1.0).toDouble(),
-      locator: locator ?? this.locator,
+      locator: identical(locator, _notProvided)
+          ? this.locator
+          : locator as Map<String, dynamic>?,
       dateAdded: dateAdded ?? this.dateAdded,
-      lastReadAt: lastReadAt ?? this.lastReadAt,
+      lastReadAt: identical(lastReadAt, _notProvided)
+          ? this.lastReadAt
+          : lastReadAt as DateTime?,
     );
   }
 
-  /// Converts the model to a map for Firestore or local storage.
-  /// localFilePath is excluded because it is device-specific.
+  /// Full map for local cache. Includes the device-specific file path.
   Map<String, dynamic> toMap() {
     return {
       'id': id,
       'book': book.toMap(),
       'downloadUrl': downloadUrl,
+      'localFilePath': localFilePath,
       'currentPage': currentPage,
       'totalPages': totalPages,
       'progress': progress,
@@ -71,29 +79,27 @@ class UserLibrary {
     };
   }
 
-  factory UserLibrary.fromMap(
-    Map<String, dynamic> map, {
-    required String localFilePath,
-  }) {
+  /// Map for Firestore. Never sync a device-specific file path.
+  Map<String, dynamic> toFirestoreMap() {
+    final map = toMap();
+    map.remove('localFilePath');
+    return map;
+  }
+
+  factory UserLibrary.fromMap(Map<String, dynamic> map) {
     DateTime? parseDate(dynamic value) {
-      if (value == null) return null;
-
-      if (value is String) {
-        return DateTime.tryParse(value);
-      }
-
-      if (value is DateTime) {
-        return value;
-      }
-
+      if (value is DateTime) return value;
+      if (value is String) return DateTime.tryParse(value);
       return null;
     }
 
+    final rawBook = map['book'];
+
     return UserLibrary(
       id: map['id'] as String,
-      book: Book.fromMap(Map<String, dynamic>.from(map['book'] as Map)),
-      downloadUrl: map['downloadUrl'] as String,
-      localFilePath: localFilePath,
+      book: Book.fromMap(Map<String, dynamic>.from(rawBook as Map)),
+      downloadUrl: map['downloadUrl'] as String? ?? '',
+      localFilePath: map['localFilePath'] as String? ?? '',
       currentPage: (map['currentPage'] as num?)?.toInt() ?? 0,
       totalPages: (map['totalPages'] as num?)?.toInt(),
       progress: ((map['progress'] as num?)?.toDouble() ?? 0.0)

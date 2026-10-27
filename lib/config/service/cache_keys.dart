@@ -1,13 +1,15 @@
 class CacheKeys {
-  static final String accessToken = 'access_token';
-  static final String refreshToken = 'refresh_token';
-  static final String userData = 'user_data';
-  static final String userPreference = 'user_preference';
-  static final String readingDay = 'reading_day';
-  static final String trendingBook = 'trending_book';
-  static final String popularBook = 'popular-book';
-  static final String userLibrary = 'user-library';
+  static const String accessToken = 'access_token';
+  static const String refreshToken = 'refresh_token';
+  static const String userData = 'user_data';
+  static const String userPreference = 'user_preference';
+  static const String readingDay = 'reading_day';
+  static const String trendingBook = 'trending_book';
+  static const String popularBook = 'popular-book';
+  static const String userLibrary = 'user-library';
+  static const String downloadUrl = 'download-url';
+
+  static String libraryForUser(String? userId) {
+    return '${userLibrary}_${userId ?? 'guest'}';
+  }
 }
-
-
-
