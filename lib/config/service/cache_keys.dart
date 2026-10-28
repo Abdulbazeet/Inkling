@@ -6,10 +6,7 @@ class CacheKeys {
   static const String readingDay = 'reading_day';
   static const String trendingBook = 'trending_book';
   static const String popularBook = 'popular-book';
-  static const String userLibrary = 'user-library';
-  static const String downloadUrl = 'download-url';
 
-  static String libraryForUser(String? userId) {
-    return '${userLibrary}_${userId ?? 'guest'}';
-  }
+  /// Holds one Library (see models/user_library.dart) as JSON.
+  static const String library = 'user-library';
 }

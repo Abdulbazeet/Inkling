@@ -38,6 +38,17 @@ class AuthNotifier extends AsyncNotifier<String?> {
     }
   }
 
+  Future<void> signOut() async {
+    state = AsyncLoading();
+    try {
+      await _authRepository.signOut();
+      state = const AsyncData(null);
+    } catch (e, str) {
+      print(e);
+      state = AsyncError(e, str);
+    }
+  }
+
   Future<UserPreference?> getUserPreference() async {
     final result = await _authRepository.getPreference();
     return result;

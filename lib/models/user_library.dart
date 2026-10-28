@@ -1,12 +1,81 @@
+import 'dart:convert';
+
 import 'package:book/models/books.dart';
 
 const Object _notProvided = Object();
 
+/// The whole library as stored under CacheKeys.library.
+/// [userId] is the owner's uid. null means a guest library.
+class Library {
+  final String? userId;
+  final List<UserLibrary> books;
+
+  const Library({this.userId, this.books = const []});
+
+  Map<String, dynamic> toMap() {
+    return {
+      'userId': userId,
+      'books': books.map((book) => book.toMap()).toList(),
+    };
+  }
+
+  factory Library.fromMap(Map<String, dynamic> map) {
+    final rawBooks = map['books'] as List<dynamic>? ?? [];
+
+    return Library(
+      userId: map['userId'] as String?,
+      books: rawBooks
+          .map(
+            (item) =>
+                UserLibrary.fromMap(Map<String, dynamic>.from(item as Map)),
+          )
+          .toList(),
+    );
+  }
+
+  String toJson() => jsonEncode(toMap());
+
+  factory Library.fromJson(String source) {
+    return Library.fromMap(
+      Map<String, dynamic>.from(jsonDecode(source) as Map),
+    );
+  }
+
+  Library copyWith({Object? userId = _notProvided, List<UserLibrary>? books}) {
+    return Library(
+      userId: identical(userId, _notProvided) ? this.userId : userId as String?,
+      books: books ?? this.books,
+    );
+  }
+
+  UserLibrary? findBook(String id) {
+    for (final book in books) {
+      if (book.id == id) return book;
+    }
+    return null;
+  }
+
+  Library addOrUpdateBook(UserLibrary book) {
+    final updatedBooks = List<UserLibrary>.from(books);
+    final index = updatedBooks.indexWhere((item) => item.id == book.id);
+
+    if (index == -1) {
+      updatedBooks.add(book);
+    } else {
+      updatedBooks[index] = book;
+    }
+
+    return copyWith(books: updatedBooks);
+  }
+}
+
+/// One book in a user's library.
+/// [id] is the Project Gutenberg ID (as a string). It is the Firestore
+/// document suffix ({uid}_{id}) and the EPUB file name ({id}.epub).
 class UserLibrary {
   final String id;
   final Book book;
   final String downloadUrl;
-  final String localFilePath;
   final int currentPage;
   final int? totalPages;
   final double progress;
@@ -18,7 +87,6 @@ class UserLibrary {
     required this.id,
     required this.book,
     required this.downloadUrl,
-    required this.localFilePath,
     this.currentPage = 0,
     this.totalPages,
     this.progress = 0.0,
@@ -29,13 +97,10 @@ class UserLibrary {
 
   bool get isFinished => progress >= 1.0;
 
-  bool get hasStartedReading => progress > 0.0;
-
   UserLibrary copyWith({
     String? id,
     Book? book,
     String? downloadUrl,
-    String? localFilePath,
     int? currentPage,
     Object? totalPages = _notProvided,
     double? progress,
@@ -47,7 +112,6 @@ class UserLibrary {
       id: id ?? this.id,
       book: book ?? this.book,
       downloadUrl: downloadUrl ?? this.downloadUrl,
-      localFilePath: localFilePath ?? this.localFilePath,
       currentPage: currentPage ?? this.currentPage,
       totalPages: identical(totalPages, _notProvided)
           ? this.totalPages
@@ -63,13 +127,12 @@ class UserLibrary {
     );
   }
 
-  /// Full map for local cache. Includes the device-specific file path.
+  /// Used for both the cache and Firestore. Dates are ISO 8601 strings.
   Map<String, dynamic> toMap() {
     return {
       'id': id,
       'book': book.toMap(),
       'downloadUrl': downloadUrl,
-      'localFilePath': localFilePath,
       'currentPage': currentPage,
       'totalPages': totalPages,
       'progress': progress,
@@ -79,13 +142,6 @@ class UserLibrary {
     };
   }
 
-  /// Map for Firestore. Never sync a device-specific file path.
-  Map<String, dynamic> toFirestoreMap() {
-    final map = toMap();
-    map.remove('localFilePath');
-    return map;
-  }
-
   factory UserLibrary.fromMap(Map<String, dynamic> map) {
     DateTime? parseDate(dynamic value) {
       if (value is DateTime) return value;
@@ -93,13 +149,10 @@ class UserLibrary {
       return null;
     }
 
-    final rawBook = map['book'];
-
     return UserLibrary(
       id: map['id'] as String,
-      book: Book.fromMap(Map<String, dynamic>.from(rawBook as Map)),
+      book: Book.fromMap(Map<String, dynamic>.from(map['book'] as Map)),
       downloadUrl: map['downloadUrl'] as String? ?? '',
-      localFilePath: map['localFilePath'] as String? ?? '',
       currentPage: (map['currentPage'] as num?)?.toInt() ?? 0,
       totalPages: (map['totalPages'] as num?)?.toInt(),
       progress: ((map['progress'] as num?)?.toDouble() ?? 0.0)

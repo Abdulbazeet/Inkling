@@ -18,6 +18,12 @@ class CacheRepository {
 
     await preferences.remove(key);
   }
+
+  Future<void> clear() async {
+    final SharedPreferences preferences = await SharedPreferences.getInstance();
+
+    await preferences.clear();
+  }
 }
 
 final cacheRepositoryProvider = Provider<CacheRepository>((ref) {

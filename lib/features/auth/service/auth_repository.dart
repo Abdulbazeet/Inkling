@@ -1,19 +1,23 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
+import 'package:book/config/service/books_repository.dart';
 import 'package:book/config/service/cache_keys.dart';
-import 'package:book/features/auth/screen/preference.dart';
 import 'package:book/models/user_prefrence.dart';
 import 'package:book/models/users.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:book/config/service/cache_repository.dart';
 
+// Adjust this path to wherever books_repository.dart lives in your project.
+
 class AuthRepository {
   final CacheRepository _cacheRepository;
-  AuthRepository({required this._cacheRepository});
+  final BooksRepository _booksRepository;
+  AuthRepository({
+    required this._cacheRepository,
+    required this._booksRepository,
+  });
 
   Future<String> signUp({
     required String email,
@@ -37,6 +41,12 @@ class AuthRepository {
       );
 
       firestore.collection('users').doc(user.uid).set(userData.toMap());
+
+      // Move any guest library into the new account. A sync failure must
+      // never block sign-up.
+      try {
+        await _booksRepository.syncLibrary();
+      } catch (_) {}
 
       return userCredential.user!.email!;
     } on FirebaseAuthException catch (error) {
@@ -84,12 +94,29 @@ class AuthRepository {
         await cacheRepository.save(CacheKeys.userData, userData.toJson());
       }
 
+      // Pull the user's library from the cloud and merge any guest books.
+      // A sync failure must never block sign-in.
+      try {
+        await _booksRepository.syncLibrary();
+      } catch (_) {}
+
       return userCredential.user!.email!;
       // return accessToken;
     } on FirebaseAuthException catch (error) {
       final message = error.message ?? 'Sign in failed';
       throw Exception(message);
     }
+  }
+
+  Future<void> signOut() async {
+    // 1. Let pending cloud writes go out, then delete EPUBs + library cache.
+    await _booksRepository.clearLibrary();
+
+    // 2. Clear everything else that is cached for this user.
+    await _cacheRepository.clear();
+
+    // 3. Sign out.
+    await FirebaseAuth.instance.signOut();
   }
 
   Future<String> updatePreference({
@@ -189,5 +216,10 @@ class AuthRepository {
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   final cacheRepository = ref.read(cacheRepositoryProvider);
-  return AuthRepository(cacheRepository: cacheRepository);
+  final booksRepository = ref.read(booksRepositoryProvider);
+
+  return AuthRepository(
+    cacheRepository: cacheRepository,
+    booksRepository: booksRepository,
+  );
 });
