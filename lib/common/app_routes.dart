@@ -10,9 +10,11 @@ import 'package:book/features/auth/screen/sign_in.dart';
 import 'package:book/features/auth/screen/sign_up.dart';
 import 'package:book/features/onboard/screens/onboard_screen.dart';
 import 'package:book/features/profile/screen/profile_screen.dart';
+import 'package:book/features/reader/screen/reader_screen.dart';
 import 'package:book/features/search/screen/search_screen.dart';
 import 'package:book/features/splash_screen.dart';
 import 'package:book/models/books.dart';
+import 'package:book/models/user_library.dart';
 import 'package:go_router/go_router.dart';
 
 class AppRoutes {
@@ -90,6 +92,13 @@ class AppRoutes {
         builder: (context, state) {
           final book = state.extra as Book;
           return BookDetails(book: book);
+        },
+      ),
+      GoRoute(
+        path: '/reader',
+        builder: (context, state) {
+         final book = state.extra as UserLibrary;
+          return ReaderScreen(entry: book);
         },
       ),
     ],
