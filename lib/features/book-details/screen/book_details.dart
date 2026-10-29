@@ -27,6 +27,7 @@ class _BookDetailsState extends ConsumerState<BookDetails> {
         .checkDownload(
           authors: widget.book.authors!,
           title: widget.book.title!,
+          openLibraryWorkId: widget.book.openLibraryWorkId,
         );
     setState(() {
       hasDownloadedLink = link;

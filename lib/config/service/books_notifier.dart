@@ -71,11 +71,13 @@ class BooksNotifier extends AsyncNotifier<List<Book>> {
   Future<String?> checkDownload({
     required String title,
     required List<String> authors,
+    String? openLibraryWorkId,
   }) async {
     try {
       final books = await _booksRepository.checkDownload(
         title: title,
         authors: authors,
+        openLibraryWorkId: openLibraryWorkId,
       );
       return books;
     } catch (e, st) {
@@ -84,7 +86,7 @@ class BooksNotifier extends AsyncNotifier<List<Book>> {
     }
   }
 
-    /// Downloads the book. Progress is published to [downloadProgressProvider]
+  /// Downloads the book. Progress is published to [downloadProgressProvider]
   /// under [downloadUrl] and removed when the download ends (success or
   /// failure). Errors are rethrown so the screen can show a message.
   Future<UserLibrary> downloadBook({
@@ -110,7 +112,6 @@ class BooksNotifier extends AsyncNotifier<List<Book>> {
       progress.clear(downloadUrl);
     }
   }
- 
 
   Future<LibraryStatus> checkLibrary({required Book book}) async {
     try {

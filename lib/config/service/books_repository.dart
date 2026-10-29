@@ -365,10 +365,29 @@ class BooksRepository {
 
   /// Looks the book up on Project Gutenberg (via Gutendex).
   /// Returns the EPUB download URL, or 'None' if no matching EPUB exists.
+  /// Looks for a free EPUB: Project Gutenberg first, then the Internet
+  /// Archive. Returns the download URL, or 'None' if neither has one.
   Future<String?> checkDownload({
     required String title,
     required List<String> authors,
+    String? openLibraryWorkId,
   }) async {
+    // 1. Gutenberg: clean, proofread editions.
+    final gutenbergUrl = await _findGutenbergEpub(title, authors);
+    if (gutenbergUrl != null) return gutenbergUrl;
+
+    // 2. Internet Archive fallback, matched by Open Library work ID.
+    if (openLibraryWorkId != null) {
+      final archiveUrl = await _findArchiveEpub(openLibraryWorkId);
+      if (archiveUrl != null) return archiveUrl;
+    }
+
+    return 'None';
+  }
+
+  /// Looks the book up on Project Gutenberg (via Gutendex).
+  /// Returns the EPUB download URL, or 'None' if no matching EPUB exists.
+  Future<String?> _findGutenbergEpub(String title, List<String> authors) async {
     final dio = Dio(BaseOptions(connectTimeout: const Duration(seconds: 15)));
 
     final requestedSurnames = authors
@@ -441,7 +460,105 @@ class BooksRepository {
       nextUrl = data['next'] as String?;
     }
 
-    return 'None';
+    return null;
+  }
+
+  /// English, free-to-download EPUB from the Internet Archive, or null.
+  Future<String?> _findArchiveEpub(String workId) async {
+    try {
+      final dio = Dio(
+        BaseOptions(
+          connectTimeout: const Duration(seconds: 15),
+          receiveTimeout: const Duration(seconds: 30),
+        ),
+      );
+
+      // Same query you tested: items linked to this Open Library work that
+      // have an EPUB, most downloaded first.
+      final query = Uri.encodeQueryComponent(
+        'openlibrary_work:$workId AND format:EPUB',
+      );
+
+      final search = await dio.get(
+        'https://archive.org/advancedsearch.php'
+        '?q=$query'
+        '&fl%5B%5D=identifier&fl%5B%5D=language'
+        '&sort%5B%5D=downloads+desc&rows=20&output=json',
+      );
+
+      final response = _asMap(search.data)['response'];
+      final docs = response is Map
+          ? (response['docs'] as List<dynamic>? ?? [])
+          : <dynamic>[];
+
+      var checked = 0;
+
+      for (final item in docs) {
+        // Each check is one request, so stop after a few candidates.
+        if (checked >= 6) break;
+
+        final doc = Map<String, dynamic>.from(item as Map);
+        final identifier = doc['identifier'] as String?;
+
+        if (identifier == null || !_isEnglish(doc['language'])) continue;
+
+        checked++;
+
+        try {
+          // Light request: only the item's metadata, not its file list.
+          final meta = await dio.get(
+            'https://archive.org/metadata/$identifier/metadata',
+          );
+
+          final data = _asMap(meta.data);
+          final metadata = data['result'] ?? data['metadata'] ?? data;
+
+          if (metadata is Map &&
+              _isFreeToDownload(Map<String, dynamic>.from(metadata))) {
+            return 'https://archive.org/download/$identifier/$identifier.epub';
+          }
+        } on DioException {
+          // Skip this candidate and try the next one.
+          continue;
+        }
+      }
+
+      return null;
+    } on DioException {
+      // Archive unreachable: treat as "no link" so the UI does not hang.
+      return null;
+    }
+  }
+
+  /// Free = not access-restricted AND clearly public domain or openly
+  /// licensed. Lending-library scans fail this check.
+  bool _isFreeToDownload(Map<String, dynamic> metadata) {
+    String text(String key) => metadata[key]?.toString().toLowerCase() ?? '';
+
+    if (text('access-restricted-item') == 'true') return false;
+
+    final license = text('licenseurl');
+
+    return text('possible-copyright-status') == 'not_in_copyright' ||
+        license.contains('publicdomain') ||
+        license.contains('creativecommons.org');
+  }
+
+  bool _isEnglish(dynamic language) {
+    final raw = language is List
+        ? (language.isEmpty ? null : language.first)
+        : language;
+
+    final value = raw?.toString().toLowerCase().trim() ?? '';
+
+    return value == 'eng' || value == 'en' || value == 'english';
+  }
+
+  /// Dio usually decodes JSON for us, but archive.org sometimes sends it
+  /// as plain text, so handle both.
+  Map<String, dynamic> _asMap(dynamic raw) {
+    final decoded = raw is String ? jsonDecode(raw) : raw;
+    return Map<String, dynamic>.from(decoded as Map);
   }
 
   // ---------------------------------------------------------------------
@@ -492,16 +609,28 @@ class BooksRepository {
     required String downloadUrl,
     void Function(int received, int total)? onProgress,
   }) async {
-    // The library ID is the Project Gutenberg ID found in the URL.
-    final idMatch = RegExp(
-      r'(?:/ebooks/|/cache/epub/)(\d+)',
-    ).firstMatch(downloadUrl);
+    // The library ID comes from the download URL:
+    //   Gutenberg        -> the number in the URL, e.g. "1342"
+    //   Internet Archive -> "ia_" + the item identifier,
+    //                       e.g. "ia_prideprejudice00aust"
+    final uri = Uri.tryParse(downloadUrl);
+    final String id;
 
-    if (idMatch == null) {
-      throw Exception('Could not read the book ID from the download URL.');
+    if (uri != null &&
+        uri.host.endsWith('archive.org') &&
+        uri.pathSegments.length >= 2 &&
+        uri.pathSegments.first == 'download') {
+      id = 'ia_${uri.pathSegments[1]}';
+    } else {
+      final idMatch = RegExp(r'(?:/ebooks/|/cache/epub/)(\d+)')
+          .firstMatch(downloadUrl);
+
+      if (idMatch == null) {
+        throw Exception('Could not read the book ID from the download URL.');
+      }
+
+      id = idMatch.group(1)!;
     }
-
-    final id = idMatch.group(1)!;
     final user = FirebaseAuth.instance.currentUser;
 
     final before = await _loadLibrary(user?.uid);
@@ -582,6 +711,10 @@ class BooksRepository {
           id: id,
           book: book.copyWith(
             gutenbergId: int.tryParse(id),
+            internetArchiveId: id.startsWith('ia_') ? id.substring(3) : null,
+            internetArchiveUrl: id.startsWith('ia_')
+                ? 'https://archive.org/details/${id.substring(3)}'
+                : null,
             isbn: book.isbn?.take(5).toList(),
             subjects: book.subjects?.take(20).toList(),
           ),
@@ -589,10 +722,7 @@ class BooksRepository {
           dateAdded: DateTime.now(),
         );
 
-    final record = _pickNewer(
-      fresh,
-      remote,
-    ).copyWith(downloadUrl: downloadUrl);
+    final record = _pickNewer(fresh, remote).copyWith(downloadUrl: downloadUrl);
 
     // Read again before saving: another download may have finished while
     // this one was running, and we must not overwrite its record.
