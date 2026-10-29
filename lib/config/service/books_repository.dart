@@ -20,7 +20,7 @@ enum LibraryStatus {
   /// In the library and the EPUB file is on this device.
   onDevice,
 
-  /// In the library (cache or cloud) but the EPUB must be downloaded again.
+  /// In the library ( cloud) but the EPUB must be downloaded again.
   notOnDevice,
 }
 
@@ -364,66 +364,84 @@ class BooksRepository {
   // ---------------------------------------------------------------------
 
   /// Looks the book up on Project Gutenberg (via Gutendex).
-  /// Returns the EPUB download URL, or null if no matching EPUB exists.
+  /// Returns the EPUB download URL, or 'None' if no matching EPUB exists.
   Future<String?> checkDownload({
     required String title,
     required List<String> authors,
   }) async {
     final dio = Dio(BaseOptions(connectTimeout: const Duration(seconds: 15)));
 
-    final response = await dio.get(
-      gutendexUrl,
-      queryParameters: {'search': title},
-      options: Options(receiveTimeout: const Duration(seconds: 30)),
-    );
-
-    final data = Map<String, dynamic>.from(response.data as Map);
-    final results = data['results'] as List<dynamic>? ?? [];
-
-    final requestedAuthors = authors
-        .map(_normalizeBookText)
-        .where((author) => author.isNotEmpty)
+    final requestedSurnames = authors
+        .map(_surname)
+        .where((surname) => surname.isNotEmpty)
         .toList();
 
-    for (final item in results) {
-      final candidate = Map<String, dynamic>.from(item as Map);
-      final candidateTitle = candidate['title'] as String? ?? '';
+    // Search with the main title only (no subtitle) to avoid noisy queries.
+    final searchTitle = _mainTitle(title).trim();
 
-      final candidateAuthors = (candidate['authors'] as List<dynamic>? ?? [])
-          .map((item) {
-            final author = Map<String, dynamic>.from(item as Map);
-            return author['name'] as String? ?? '';
-          })
-          .where((name) => name.isNotEmpty)
-          .toList();
+    // Gutendex returns 32 books per page, most downloaded first.
+    // Look through up to 3 pages before giving up.
+    String? nextUrl = gutendexUrl;
+    Map<String, dynamic>? query = {'search': searchTitle};
 
-      final titleMatches = _titlesMatch(title, candidateTitle);
-
-      final authorMatches =
-          requestedAuthors.isEmpty ||
-          requestedAuthors.every(
-            (requested) => candidateAuthors.any(
-              (candidateAuthor) => _authorsMatch(requested, candidateAuthor),
-            ),
-          );
-
-      final formats = Map<String, dynamic>.from(
-        candidate['formats'] as Map? ?? {},
+    for (var page = 0; page < 3 && nextUrl != null; page++) {
+      final response = await dio.get(
+        nextUrl,
+        queryParameters: query,
+        options: Options(receiveTimeout: const Duration(seconds: 30)),
       );
 
-      final epubUrl = formats['application/epub+zip'];
+      // The `next` URL already contains the query string.
+      query = null;
 
-      if (!titleMatches ||
-          !authorMatches ||
-          epubUrl is! String ||
-          epubUrl.isEmpty) {
-        continue;
+      final data = Map<String, dynamic>.from(response.data as Map);
+      final results = data['results'] as List<dynamic>? ?? [];
+
+      for (final item in results) {
+        final candidate = Map<String, dynamic>.from(item as Map);
+        final candidateTitle = candidate['title'] as String? ?? '';
+
+        if (!_titlesMatch(title, candidateTitle)) continue;
+
+        final candidateSurnames = (candidate['authors'] as List<dynamic>? ?? [])
+            .map((author) {
+              final map = Map<String, dynamic>.from(author as Map);
+              return _surname(map['name'] as String? ?? '');
+            })
+            .where((surname) => surname.isNotEmpty)
+            .toList();
+
+        // Open Library lists every contributor of every edition, so one
+        // matching author is enough. If either side has no author
+        // (anonymous works), the title match alone is accepted.
+        final authorMatches =
+            requestedSurnames.isEmpty ||
+            candidateSurnames.isEmpty ||
+            requestedSurnames.any(
+              (requested) => candidateSurnames.any(
+                (candidateSurname) => _sameSurname(requested, candidateSurname),
+              ),
+            );
+
+        if (!authorMatches) continue;
+
+        final formats = Map<String, dynamic>.from(
+          candidate['formats'] as Map? ?? {},
+        );
+
+        final epubUrl = formats['application/epub+zip'];
+
+        if (epubUrl is String && epubUrl.isNotEmpty) {
+          // Results are sorted by popularity, so the first match is the
+          // most downloaded edition.
+          return epubUrl;
+        }
       }
 
-      return epubUrl;
+      nextUrl = data['next'] as String?;
     }
 
-    return null;
+    return 'None';
   }
 
   // ---------------------------------------------------------------------
@@ -810,45 +828,100 @@ class BooksRepository {
   }
 
   //helper classes
+  //helper classes
 
+  /// True when the two titles are the same after removing subtitles,
+  /// punctuation, accents and leading "the / a / an".
+  /// "Frankenstein; Or, The Modern Prometheus" matches "Frankenstein".
   bool _titlesMatch(String requested, String result) {
-    final a = _normalizeBookText(requested);
-    final b = _normalizeBookText(result);
+    final requestedKeys = {
+      _titleKey(requested),
+      _titleKey(_mainTitle(requested)),
+    }..remove('');
 
-    if (a.isEmpty || b.isEmpty) return false;
-    if (a == b) return true;
+    final resultKeys = {_titleKey(result), _titleKey(_mainTitle(result))}
+      ..remove('');
 
-    // Allow subtitle differences when the shorter title is a full
-    // phrase at the beginning of the longer title.
-    return a.startsWith('$b ') || b.startsWith('$a ');
+    return requestedKeys.any(resultKeys.contains);
   }
 
-  bool _authorsMatch(String requested, String result) {
-    final a = _normalizeBookText(requested);
-    final b = _normalizeBookText(result);
-
-    if (a == b) return true;
-
-    // Handle names such as "Charlotte Brontë" and "Brontë, Charlotte".
-    final reversedA = _normalizeBookText(_reverseAuthorName(requested));
-    final reversedB = _normalizeBookText(_reverseAuthorName(result));
-
-    if (reversedA == b || reversedB == a) return true;
-
-    return false;
+  /// Cuts a title before its subtitle: ":", ";", " or, " or "(...)".
+  String _mainTitle(String title) {
+    return title.split(RegExp(r'[:;]|\s+or[,\s]|\s+\(')).first;
   }
 
-  String _reverseAuthorName(String name) {
-    final parts = name.split(',');
+  String _titleKey(String title) {
+    return _normalizeBookText(title)
+        .replaceFirst(RegExp(r'^(the|a|an)\s+'), '');
+  }
 
-    if (parts.length != 2) return name;
+  /// Last word of the surname, normalized.
+  /// "Dostoyevsky, Fyodor" and "Fyodor Dostoevsky" give "dostoyevsky"
+  /// and "dostoevsky". "Tolstoy, Leo, graf" gives "tolstoy".
+  String _surname(String name) {
+    final surnamePart = name.contains(',') ? name.split(',').first : name;
 
-    return '${parts[1].trim()} ${parts[0].trim()}';
+    final words = _normalizeBookText(surnamePart)
+        .split(' ')
+        .where((word) => word.isNotEmpty)
+        .toList();
+
+    const suffixes = {'jr', 'sr', 'ii', 'iii'};
+
+    while (words.length > 1 && suffixes.contains(words.last)) {
+      words.removeLast();
+    }
+
+    return words.isEmpty ? '' : words.last;
+  }
+
+  /// Same surname, allowing small spelling differences from
+  /// transliteration (dostoevsky / dostoyevsky / dostoyevski).
+  /// Short surnames (4 letters or fewer) must match exactly.
+  bool _sameSurname(String a, String b) {
+    if (a == b) return true;
+
+    final shortest = a.length < b.length ? a.length : b.length;
+    if (shortest <= 4) return false;
+
+    final longest = a.length > b.length ? a.length : b.length;
+
+    return _editDistance(a, b) <= (longest * 0.25).floor();
+  }
+
+  /// Levenshtein distance: the number of single-character edits needed
+  /// to turn [a] into [b].
+  int _editDistance(String a, String b) {
+    if (a == b) return 0;
+    if (a.isEmpty) return b.length;
+    if (b.isEmpty) return a.length;
+
+    var previous = List<int>.generate(b.length + 1, (i) => i);
+
+    for (var i = 1; i <= a.length; i++) {
+      final current = List<int>.filled(b.length + 1, 0);
+      current[0] = i;
+
+      for (var j = 1; j <= b.length; j++) {
+        final cost = a[i - 1] == b[j - 1] ? 0 : 1;
+
+        var best = current[j - 1] + 1;
+        if (previous[j] + 1 < best) best = previous[j] + 1;
+        if (previous[j - 1] + cost < best) best = previous[j - 1] + cost;
+
+        current[j] = best;
+      }
+
+      previous = current;
+    }
+
+    return previous[b.length];
   }
 
   String _normalizeBookText(String value) {
     return value
         .toLowerCase()
+        .replaceAll(RegExp("['’‘`]"), '')
         .replaceAll(RegExp('[áàâäãå]'), 'a')
         .replaceAll(RegExp('[éèêë]'), 'e')
         .replaceAll(RegExp('[íìîï]'), 'i')

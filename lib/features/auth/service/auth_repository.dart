@@ -81,7 +81,7 @@ class AuthRepository {
       if (userDoc.exists && data != null) {
         final userData = Users.fromMap(data);
 
-        await cacheRepository.save(CacheKeys.userData, userData.toJson());
+      await cacheRepository.save(CacheKeys.userData, userData.toJson());
       } else {
         final userData = Users(
           id: user.uid,
@@ -101,7 +101,7 @@ class AuthRepository {
       } catch (_) {}
 
       return userCredential.user!.email!;
-      // return accessToken;
+    // return accessToken;
     } on FirebaseAuthException catch (error) {
       final message = error.message ?? 'Sign in failed';
       throw Exception(message);

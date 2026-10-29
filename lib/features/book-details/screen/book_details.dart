@@ -1,6 +1,9 @@
 import 'package:book/common/app_theme.dart';
+import 'package:book/common/genre.dart';
 import 'package:book/config/service/books_notifier.dart';
 import 'package:book/config/service/books_repository.dart';
+import 'package:book/config/service/download_notifier.dart';
+import 'package:book/features/book-details/widgets/download_widget.dart';
 import 'package:book/models/books.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -45,9 +48,12 @@ class _BookDetailsState extends ConsumerState<BookDetails> {
         .downloadBook(book: widget.book, downloadUrl: hasDownloadedLink!);
 
     setState(() {
+      libraryStatus = LibraryStatus.onDevice;
       checkLibraryStatus();
     });
   }
+
+  Future<void> check() async {}
 
   @override
   void initState() {
@@ -56,8 +62,14 @@ class _BookDetailsState extends ConsumerState<BookDetails> {
     checkLibraryStatus();
   }
 
+  // final genres = extractGenres(widget.book.subjects);
   @override
   Widget build(BuildContext context) {
+    final progressMap = ref.watch(downloadProgressProvider);
+
+    final url = hasDownloadedLink;
+    final isDownloading = url != null && progressMap.containsKey(url);
+    final progress = url == null ? null : progressMap[url];
     return Scaffold(
       body: SafeArea(
         child: Stack(
@@ -113,54 +125,75 @@ class _BookDetailsState extends ConsumerState<BookDetails> {
                       SizedBox(height: 10),
                       Center(
                         child: Text(
-                          widget.book.authors!.join(', '),
+                          widget.book.authors?.isNotEmpty == true ||
+                                  widget.book.authors != null
+                              ? widget.book.authors!.join(', ')
+                              : 'Unknown Author',
                           textAlign: .center,
                         ),
                       ),
 
                       SizedBox(height: 20),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 60,
-                        child: ElevatedButton(
-                          onPressed:
-                              hasDownloadedLink != null &&
-                                  hasDownloadedLink!.isNotEmpty
-                              ? () {}
-                              : null,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor:
+                      if (libraryStatus == LibraryStatus.onDevice) ...[
+                        SizedBox(
+                          height: 60,
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            onPressed: () {},
+                            child: Text("Open"),
+                          ),
+                        ),
+                        SizedBox(height: 10),
+                        SizedBox(
+                          height: 60,
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            onPressed: () {},
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: context.colors.accentSoft,
+                            ),
+                            child: Text(
+                              "Study this book",
+                              style: TextStyle(color: context.colors.heroStart),
+                            ),
+                          ),
+                        ),
+                      ],
+
+                      if (libraryStatus != LibraryStatus.onDevice) ...[
+                        SizedBox(
+                          width: double.infinity,
+                          height: 60,
+                          child: ElevatedButton(
+                            onPressed:
                                 hasDownloadedLink != null &&
                                     hasDownloadedLink!.isNotEmpty
-                                ? context.colors.accent
-                                : context.colors.accentSoft,
+                                ? () {
+                                    downloadBook();
+                                  }
+                                : null,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor:
+                                  hasDownloadedLink != null &&
+                                      hasDownloadedLink != 'None'
+                                  ? context.colors.accent
+                                  : context.colors.accentSoft,
+                            ),
+                            child: buildDownloadAction(
+                              hasDownloadedLink: hasDownloadedLink,
+                              libraryStatus: libraryStatus,
+                              isDownloading: isDownloading,
+                              downloadBook: downloadBook,
+                              progress: progress,
+                            ),
                           ),
-                          child: hasDownloadedLink == null
-                              ? Row(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    SizedBox(
-                                      width: 20,
-                                      height: 20,
-                                      child: CircularProgressIndicator(
-                                        //  color: Colors.white,
-                                        //      strokeWidth: 2,
-                                      ),
-                                    ),
-                                    SizedBox(width: 10),
-                                    Text('Checking for download link...'),
-                                  ],
-                                )
-                              : hasDownloadedLink == 'None'
-                              ? Text('No download link available')
-                              : Text('Download Free EPUB'),
                         ),
-                      ),
+                      ],
                       SizedBox(height: 20),
                       Text("Genre", style: context.text.titleLarge),
                       Wrap(
                         children: widget.book.subjects != null
-                            ? widget.book.subjects!
+                            ? extractGenres(widget.book.subjects)
                                   .map(
                                     (subject) => Padding(
                                       padding: const EdgeInsets.all(4.0),
