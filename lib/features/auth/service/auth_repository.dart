@@ -40,7 +40,7 @@ class AuthRepository {
         created_at: DateTime.now(),
       );
 
-      firestore.collection('users').doc(user.uid).set(userData.toMap());
+      await firestore.collection('users').doc(user.uid).set(userData.toMap());
 
       // Move any guest library into the new account. A sync failure must
       // never block sign-up.
@@ -89,7 +89,7 @@ class AuthRepository {
           created_at: DateTime.now(),
         );
 
-        firestore.collection('users').doc(user.uid).set(userData.toMap());
+        await firestore.collection('users').doc(user.uid).set(userData.toMap());
 
         await cacheRepository.save(CacheKeys.userData, userData.toJson());
       }

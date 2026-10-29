@@ -1,7 +1,10 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:book/config/service/books_repository.dart';
+import 'package:book/config/service/download_notifier.dart';
 import 'package:book/models/books.dart';
+import 'package:book/models/user_library.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -65,20 +68,110 @@ class BooksNotifier extends AsyncNotifier<List<Book>> {
     }
   }
 
-  Future<bool> getDownloadLink({
+  Future<String?> checkDownload({
     required String title,
     required List<String> authors,
   }) async {
     try {
-      final link = await _booksRepository.hasEpubDownload(
-        authors: authors,
+      final books = await _booksRepository.checkDownload(
         title: title,
-        //  bookId: bookId,
+        authors: authors,
       );
-      return link;
+      return books;
     } catch (e, st) {
       debugPrintStack(stackTrace: st);
-      return false;
+      return 'None';
+    }
+  }
+
+    /// Downloads the book. Progress is published to [downloadProgressProvider]
+  /// under [downloadUrl] and removed when the download ends (success or
+  /// failure). Errors are rethrown so the screen can show a message.
+  Future<UserLibrary> downloadBook({
+    required Book book,
+    required String downloadUrl,
+  }) async {
+    final progress = ref.read(downloadProgressProvider.notifier);
+
+    // Mark as downloading right away, with unknown progress.
+    progress.setProgress(downloadUrl, 0, 0);
+
+    try {
+      return await _booksRepository.downloadBook(
+        book: book,
+        downloadUrl: downloadUrl,
+        onProgress: (received, total) =>
+            progress.setProgress(downloadUrl, received, total),
+      );
+    } catch (e, st) {
+      debugPrintStack(stackTrace: st);
+      rethrow;
+    } finally {
+      progress.clear(downloadUrl);
+    }
+  }
+ 
+
+  Future<LibraryStatus> checkLibrary({required Book book}) async {
+    try {
+      final status = await _booksRepository.getLibraryStatus(book);
+      return status;
+    } catch (e, st) {
+      debugPrintStack(stackTrace: st);
+      return LibraryStatus.notInLibrary;
+    }
+  }
+
+  Future<List<UserLibrary>> getLibrary() async {
+    try {
+      final library = await _booksRepository.getLibrary();
+      return library;
+    } catch (e, st) {
+      debugPrintStack(stackTrace: st);
+      return [];
+    }
+  }
+
+  Future<File?> getLocalFile(String id) async {
+    try {
+      final file = await _booksRepository.getLocalFile(id);
+      return file;
+    } catch (e, st) {
+      debugPrintStack(stackTrace: st);
+      return null;
+    }
+  }
+
+  Future<UserLibrary> updateProgress({
+    required String id,
+    required double progress,
+    int? currentPage,
+    int? totalPages,
+    Map<String, dynamic>? locator,
+    bool syncToCloud = false,
+  }) async {
+    try {
+      final updatedLibrary = await _booksRepository.updateProgress(
+        id: id,
+        currentPage: currentPage,
+        totalPages: totalPages,
+        locator: locator,
+        syncToCloud: syncToCloud,
+        progress: progress,
+      );
+      return updatedLibrary;
+    } catch (e, st) {
+      debugPrintStack(stackTrace: st);
+      rethrow;
+    }
+  }
+
+  Future<void> syncLibrary() async {
+    try {
+      await _booksRepository.syncLibrary();
+    } catch (e, st) {
+      debugPrintStack(stackTrace: st);
+      rethrow;
     }
   }
 }

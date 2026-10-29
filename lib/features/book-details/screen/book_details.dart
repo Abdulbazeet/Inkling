@@ -1,5 +1,6 @@
 import 'package:book/common/app_theme.dart';
 import 'package:book/config/service/books_notifier.dart';
+import 'package:book/config/service/books_repository.dart';
 import 'package:book/models/books.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -15,11 +16,12 @@ class BookDetails extends ConsumerStatefulWidget {
 }
 
 class _BookDetailsState extends ConsumerState<BookDetails> {
-  bool? hasDownloadedLink;
+  String? hasDownloadedLink;
+  LibraryStatus? libraryStatus;
   Future<void> hasDownloadLink() async {
     var link = await ref
         .read(bookNotifierProvider.notifier)
-        .getDownloadLink(
+        .checkDownload(
           authors: widget.book.authors!,
           title: widget.book.title!,
         );
@@ -28,10 +30,30 @@ class _BookDetailsState extends ConsumerState<BookDetails> {
     });
   }
 
+  Future<void> checkLibraryStatus() async {
+    var status = await ref
+        .read(bookNotifierProvider.notifier)
+        .checkLibrary(book: widget.book);
+    setState(() {
+      libraryStatus = status;
+    });
+  }
+
+  Future<void> downloadBook() async {
+    await ref
+        .read(bookNotifierProvider.notifier)
+        .downloadBook(book: widget.book, downloadUrl: hasDownloadedLink!);
+
+    setState(() {
+      checkLibraryStatus();
+    });
+  }
+
   @override
   void initState() {
     super.initState();
     hasDownloadLink();
+    checkLibraryStatus();
   }
 
   @override
@@ -102,15 +124,17 @@ class _BookDetailsState extends ConsumerState<BookDetails> {
                         height: 60,
                         child: ElevatedButton(
                           onPressed:
-                              hasDownloadedLink != null ||
-                                  hasDownloadedLink == true
+                              hasDownloadedLink != null &&
+                                  hasDownloadedLink!.isNotEmpty
                               ? () {}
                               : null,
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: hasDownloadedLink == true
-                                    ? context.colors.accent
-                                    : context.colors.accentSoft,
-                              ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor:
+                                hasDownloadedLink != null &&
+                                    hasDownloadedLink!.isNotEmpty
+                                ? context.colors.accent
+                                : context.colors.accentSoft,
+                          ),
                           child: hasDownloadedLink == null
                               ? Row(
                                   mainAxisAlignment: MainAxisAlignment.center,
@@ -127,7 +151,7 @@ class _BookDetailsState extends ConsumerState<BookDetails> {
                                     Text('Checking for download link...'),
                                   ],
                                 )
-                              : hasDownloadedLink == false
+                              : hasDownloadedLink == 'None'
                               ? Text('No download link available')
                               : Text('Download Free EPUB'),
                         ),
