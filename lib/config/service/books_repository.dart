@@ -42,18 +42,13 @@ class BooksRepository {
     ),
   );
 
-  // Cache validity duration.
   static const Duration _cacheDuration = Duration(hours: 6);
 
-  // Firestore collection that holds every user's library records.
-  // Document ID: {uid}_{gutenbergId}.
+
   CollectionReference<Map<String, dynamic>> get _collection =>
       FirebaseFirestore.instance.collection('user_library');
 
-  // ---------------------------------------------------------------------
-  // Trending / popular / search (unchanged)
-  // ---------------------------------------------------------------------
-
+  
   Future<List<Book>> getTrendingBooks() async {
     List<Book>? cachedBooks;
 
@@ -155,13 +150,7 @@ class BooksRepository {
 
       return books;
     } on DioException catch (error, stackTrace) {
-      //   debugPrint('TRENDING REQUEST FAILED');
-      //   debugPrint('URL: ${error.requestOptions.uri}');
-      //   debugPrint('HTTP status: ${error.response?.statusCode}');
-      //   debugPrint('Response body: ${error.response?.data}');
-      //   debugPrint('Dio error type: ${error.type}');
-      // debugPrint('Error message: ${error.message}');
-      // debugPrintStack(stackTrace: stackTrace);
+      
 
       if (cachedBooks != null && cachedBooks.isNotEmpty) {
         return cachedBooks;
@@ -274,13 +263,7 @@ class BooksRepository {
 
       return books;
     } on DioException catch (error, stackTrace) {
-      // debugPrint('TRENDING REQUEST FAILED');
-      // debugPrint('URL: ${error.requestOptions.uri}');
-      // debugPrint('HTTP status: ${error.response?.statusCode}');
-      // debugPrint('Response body: ${error.response?.data}');
-      // debugPrint('Dio error type: ${error.type}');
-      // debugPrint('Error message: ${error.message}');
-      // debugPrintStack(stackTrace: stackTrace);
+      
 
       if (cachedBooks != null && cachedBooks.isNotEmpty) {
         return cachedBooks;
@@ -347,13 +330,7 @@ class BooksRepository {
 
       return books;
     } on DioException catch (error, stackTrace) {
-      // debugPrint('TRENDING REQUEST FAILED');
-      // debugPrint('URL: ${error.requestOptions.uri}');
-      // debugPrint('HTTP status: ${error.response?.statusCode}');
-      // debugPrint('Response body: ${error.response?.data}');
-      // debugPrint('Dio error type: ${error.type}');
-      // debugPrint('Error message: ${error.message}');
-      // debugPrintStack(stackTrace: stackTrace);
+    
 
       rethrow;
     }
@@ -561,12 +538,6 @@ class BooksRepository {
     return Map<String, dynamic>.from(decoded as Map);
   }
 
-  // ---------------------------------------------------------------------
-  // Library
-  // ---------------------------------------------------------------------
-
-  /// Tells the UI, before downloading, whether the book is already in the
-  /// library. Checks the local cache first, then Firestore (signed-in only).
   Future<LibraryStatus> getLibraryStatus(Book book) async {
     final workId = book.openLibraryWorkId;
     if (workId == null) return LibraryStatus.notInLibrary;
@@ -586,6 +557,8 @@ class BooksRepository {
 
     return LibraryStatus.notInLibrary;
   }
+
+
 
   /// Every book in the library (from the cache, so it works offline).
   /// Use [getLocalFile] on each one to see whether it must be downloaded.
@@ -791,13 +764,6 @@ class BooksRepository {
     return updated;
   }
 
-  /// Call right after sign-in or sign-up. Safe to call again at any time.
-  ///
-  /// 1. Drops a cache that belongs to a different account.
-  /// 2. Merges guest/local records with the cloud (newer lastReadAt wins,
-  ///    the cloud wins ties).
-  /// 3. Saves the result to the cache, tagged with the user's uid.
-  /// 4. Pushes records the cloud does not have the latest version of.
   Future<void> syncLibrary() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
@@ -957,12 +923,7 @@ class BooksRepository {
     }
   }
 
-  //helper classes
-  //helper classes
-
-  /// True when the two titles are the same after removing subtitles,
-  /// punctuation, accents and leading "the / a / an".
-  /// "Frankenstein; Or, The Modern Prometheus" matches "Frankenstein".
+ 
   bool _titlesMatch(String requested, String result) {
     final requestedKeys = {
       _titleKey(requested),
@@ -975,7 +936,6 @@ class BooksRepository {
     return requestedKeys.any(resultKeys.contains);
   }
 
-  /// Cuts a title before its subtitle: ":", ";", " or, " or "(...)".
   String _mainTitle(String title) {
     return title.split(RegExp(r'[:;]|\s+or[,\s]|\s+\(')).first;
   }
@@ -985,9 +945,7 @@ class BooksRepository {
         .replaceFirst(RegExp(r'^(the|a|an)\s+'), '');
   }
 
-  /// Last word of the surname, normalized.
-  /// "Dostoyevsky, Fyodor" and "Fyodor Dostoevsky" give "dostoyevsky"
-  /// and "dostoevsky". "Tolstoy, Leo, graf" gives "tolstoy".
+
   String _surname(String name) {
     final surnamePart = name.contains(',') ? name.split(',').first : name;
 

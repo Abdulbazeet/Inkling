@@ -86,9 +86,7 @@ class BooksNotifier extends AsyncNotifier<List<Book>> {
     }
   }
 
-  /// Downloads the book. Progress is published to [downloadProgressProvider]
-  /// under [downloadUrl] and removed when the download ends (success or
-  /// failure). Errors are rethrown so the screen can show a message.
+
   Future<UserLibrary> downloadBook({
     required Book book,
     required String downloadUrl,

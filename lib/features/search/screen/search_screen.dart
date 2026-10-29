@@ -62,7 +62,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
                   child: Column(
                     crossAxisAlignment: .start,
                     children: [
-                      Text('Search Books', style: context.text.titleLarge),
+                      Text('Search Books', style: context.text.displayMedium),
                       SizedBox(height: 20),
                       TextField(
                         controller: text,

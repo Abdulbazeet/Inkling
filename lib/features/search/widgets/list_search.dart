@@ -20,7 +20,7 @@ class _ListSearchState extends ConsumerState<ListSearch> {
       shrinkWrap: true,
       itemBuilder: (context, index) {
         final book = widget.books[index];
-        return GestureDetector(
+        return InkWell(
           onTap: () {
             // Handle tap on the book
             context.push('/book-details', extra: book);

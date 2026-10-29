@@ -110,7 +110,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       children: [
         Text(
           title,
-          style: context.text.bodyLarge?.copyWith(fontWeight: FontWeight.bold),
+          style: context.text.bodyLarge?.copyWith(
+            fontWeight: FontWeight.bold,
+            fontSize: 21,
+          ),
         ),
         const Text("See all"),
       ],
