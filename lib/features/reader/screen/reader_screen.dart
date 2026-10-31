@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:inkling/common/app_theme.dart';
 import 'package:inkling/config/service/books_notifier.dart';
 import 'package:inkling/config/service/download_notifier.dart';
 import 'package:inkling/config/service/library_notifier.dart';
@@ -31,14 +32,39 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     snap: true,
   );
 
+  late final EpubContextMenu _contextMenu = EpubContextMenu(
+    items: [
+      EpubContextMenuItem(
+        id: 1,
+        title: 'Highlight',
+        action: () {
+          final selection = _selection;
+          if (selection == null) return;
+          _epubController.addHighlight(cfi: selection.selectionCfi);
+        },
+      ),
+      EpubContextMenuItem(
+        id: 2,
+        title: 'Ask AI',
+        action: () => _openSheet(_selection?.selectedText),
+      ),
+    ],
+  );
+
   EpubSource? _source;
   String? _initialCfi;
   String? _error;
+  EpubTextSelection? _selection;
+  List<EpubChapter> _chapters = [];
 
   Timer? _saveTimer;
   EpubLocation? _lastLocation;
+  Offset? _touchStart;
+  DateTime? _touchStartedAt;
   bool _unsaved = false;
   bool _unsynced = false;
+  bool _scrubbing = false;
+  bool _showControls = true;
 
   @override
   void initState() {
@@ -131,10 +157,32 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     }
   }
 
+  void _openSheet(String? selectedText) {
+    showModalBottomSheet(
+      context: context,
+      builder: (context) => SizedBox(
+        height: 320,
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: selectedText == null
+              ? const SizedBox.shrink()
+              : Text(selectedText),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final source = _source;
+    final isReading = _error == null && source != null;
     final Widget body;
+
+    final title = Text(
+      _entry.book.title ?? 'Reading',
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
 
     if (_error != null) {
       body = Center(
@@ -181,66 +229,206 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         ),
       );
     } else {
-      body = Column(
+      body = Stack(
         children: [
-          Expanded(
-            child: EpubViewer(
-              epubController: _epubController,
-              epubSource: source,
-              initialCfi: _initialCfi,
-              displaySettings: _displaySettings,
-              onRelocated: (location) {
-                _lastLocation = location;
-                _unsaved = true;
-                _unsynced = true;
-                _progress.value = location.progress;
+          Positioned.fill(
+            child: SafeArea(
+              child: EpubViewer(
+                epubController: _epubController,
+                epubSource: source,
+                initialCfi: _initialCfi,
+                displaySettings: _displaySettings,
+                selectionContextMenu: _contextMenu,
+                onChaptersLoaded: (chapters) {
+                  setState(() => _chapters = chapters);
+                },
+                onTextSelected: (selection) => _selection = selection,
+                onTouchDown: (x, y) {
+                  _touchStart = Offset(x, y);
+                  _touchStartedAt = DateTime.now();
+                },
+                onTouchUp: (x, y) {
+                  final start = _touchStart;
+                  final startedAt = _touchStartedAt;
+                  if (start == null || startedAt == null) return;
 
-                _saveTimer?.cancel();
-                _saveTimer = Timer(
-                  const Duration(seconds: 2),
-                  () => _save(syncToCloud: false),
-                );
-              },
-              onLoadError: (_) {
-                if (!mounted) return;
+                  final isTap =
+                      (Offset(x, y) - start).distance < 0.02 &&
+                      DateTime.now().difference(startedAt) <
+                          const Duration(milliseconds: 300);
+                  if (!isTap) return;
 
-                setState(() {
-                  _source = null;
-                  _error = 'This book could not be opened.';
-                });
-              },
+                  if (x < 0.3) {
+                    _epubController.prev();
+                  } else if (x > 0.7) {
+                    _epubController.next();
+                  } else {
+                    setState(() => _showControls = !_showControls);
+                  }
+                },
+                onRelocated: (location) {
+                  _lastLocation = location;
+                  _unsaved = true;
+                  _unsynced = true;
+                  if (!_scrubbing) _progress.value = location.progress;
+
+                  _saveTimer?.cancel();
+                  _saveTimer = Timer(
+                    const Duration(seconds: 2),
+                    () => _save(syncToCloud: false),
+                  );
+                },
+                onLoadError: (_) {
+                  if (!mounted) return;
+
+                  setState(() {
+                    _source = null;
+                    _error = 'This book could not be opened.';
+                  });
+                },
+              ),
             ),
           ),
-          ValueListenableBuilder<double>(
-            valueListenable: _progress,
-            builder: (context, value, _) {
-              return SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                  child: Row(
-                    children: [
-                      Expanded(child: LinearProgressIndicator(value: value)),
-                      const SizedBox(width: 12),
-                      Text('${(value * 100).round()}%'),
-                    ],
+          if (_showControls)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: AppBar(
+                title: title,
+                backgroundColor: context.colors.bg,
+                foregroundColor: context.colors.textPrimary,
+                actions: [
+                  IconButton(
+                    icon: const Icon(Icons.list_rounded),
+                    onPressed: () {
+                      showModalBottomSheet(
+                        context: context,
+                        isScrollControlled: true,
+                        builder: (context) {
+                          final flat = <(EpubChapter, int)>[];
+                          final stack = [
+                            for (final chapter in _chapters.reversed)
+                              (chapter, 0),
+                          ];
+
+                          while (stack.isNotEmpty) {
+                            final (chapter, depth) = stack.removeLast();
+                            flat.add((chapter, depth));
+                            stack.addAll([
+                              for (final sub in chapter.subitems.reversed)
+                                (sub, depth + 1),
+                            ]);
+                          }
+
+                          return ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxHeight:
+                                  MediaQuery.sizeOf(context).height * 0.7,
+                            ),
+                            child: flat.isEmpty
+                                ? const Center(
+                                    child: Padding(
+                                      padding: EdgeInsets.all(24),
+                                      child: Text('No chapters available'),
+                                    ),
+                                  )
+                                : ListView.builder(
+                                    itemCount: flat.length,
+                                    itemBuilder: (context, index) {
+                                      final (chapter, depth) = flat[index];
+
+                                      return ListTile(
+                                        contentPadding: EdgeInsets.only(
+                                          left: 16.0 + depth * 16,
+                                          right: 16,
+                                        ),
+                                        title: Text(
+                                          chapter.title.trim(),
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                        onTap: () {
+                                          Navigator.of(context).pop();
+                                          _epubController.display(
+                                            cfi: chapter.href,
+                                          );
+                                        },
+                                      );
+                                    },
+                                  ),
+                          );
+                        },
+                      );
+                    },
                   ),
-                ),
-              );
-            },
-          ),
+                ],
+              ),
+            ),
+          if (_showControls)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                      child: ElevatedButton.icon(
+                        onPressed: () => _openSheet(null),
+                        icon: const Icon(Icons.auto_awesome),
+                        label: const Text('Ask AI'),
+                      ),
+                    ),
+                  ),
+                  Material(
+                    color: context.colors.surface,
+                    child: SafeArea(
+                      top: false,
+                      child: ValueListenableBuilder<double>(
+                        valueListenable: _progress,
+                        builder: (context, value, _) {
+                          return Row(
+                            children: [
+                              Expanded(
+                                child: Slider(
+                                  value: value.clamp(0.0, 1.0).toDouble(),
+                                  onChangeStart: (_) => _scrubbing = true,
+                                  onChanged: (newValue) {
+                                    _progress.value = newValue;
+                                  },
+                                  onChangeEnd: (newValue) {
+                                    _scrubbing = false;
+                                    _epubController.toProgressPercentage(
+                                      newValue,
+                                    );
+                                  },
+                                ),
+                              ),
+                              Padding(
+                                padding: const EdgeInsets.only(right: 16),
+                                child: Text('${(value * 100).round()}%'),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
         ],
       );
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          _entry.book.title ?? 'Reading',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
+      appBar: isReading
+          ? null
+          : AppBar(title: title, backgroundColor: context.colors.bg),
       body: body,
     );
   }
