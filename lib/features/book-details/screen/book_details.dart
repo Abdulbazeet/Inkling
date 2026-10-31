@@ -1,10 +1,11 @@
-import 'package:book/common/app_theme.dart';
-import 'package:book/common/genre.dart';
-import 'package:book/config/service/books_notifier.dart';
-import 'package:book/config/service/books_repository.dart';
-import 'package:book/config/service/download_notifier.dart';
-import 'package:book/features/book-details/widgets/download_widget.dart';
-import 'package:book/models/books.dart';
+import 'package:inkling/common/app_theme.dart';
+import 'package:inkling/common/genre.dart';
+import 'package:inkling/config/service/books_notifier.dart';
+import 'package:inkling/config/service/books_repository.dart';
+import 'package:inkling/config/service/download_notifier.dart';
+import 'package:inkling/config/service/library_notifier.dart';
+import 'package:inkling/features/book-details/widgets/download_widget.dart';
+import 'package:inkling/models/books.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -44,10 +45,10 @@ class _BookDetailsState extends ConsumerState<BookDetails> {
   }
 
   Future<void> downloadBook() async {
-    await ref
+    var record = await ref
         .read(bookNotifierProvider.notifier)
         .downloadBook(book: widget.book, downloadUrl: hasDownloadedLink!);
-
+    ref.read(libraryProvider.notifier).upsert(record);
     setState(() {
       libraryStatus = LibraryStatus.onDevice;
       checkLibraryStatus();

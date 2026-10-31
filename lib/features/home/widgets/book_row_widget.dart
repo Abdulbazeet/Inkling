@@ -1,5 +1,5 @@
-import 'package:book/common/app_theme.dart';
-import 'package:book/models/books.dart';
+import 'package:inkling/common/app_theme.dart';
+import 'package:inkling/models/books.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 

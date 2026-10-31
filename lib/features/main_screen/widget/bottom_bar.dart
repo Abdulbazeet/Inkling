@@ -1,6 +1,6 @@
 import 'dart:ui';
 
-import 'package:book/common/app_theme.dart';
+import 'package:inkling/common/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -93,7 +93,7 @@ class _BottomBarState extends State<BottomBar> {
                                       _items[index].label,
                                       style: GoogleFonts.spaceGrotesk(
                                         fontSize: 13,
-                                        color:context.colors.bg,
+                                        color: context.colors.bg,
                                         fontWeight: .bold,
                                       ),
                                     ),

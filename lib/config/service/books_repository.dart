@@ -2,27 +2,18 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:book/config/service/cache_keys.dart';
-import 'package:book/config/service/cache_repository.dart';
-import 'package:book/models/books.dart';
-import 'package:book/models/user_library.dart';
+import 'package:inkling/config/helper.dart';
+import 'package:inkling/config/service/cache_keys.dart';
+import 'package:inkling/config/service/cache_repository.dart';
+import 'package:inkling/models/books.dart';
+import 'package:inkling/models/user_library.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
-/// Where a book stands in the user's library.
-enum LibraryStatus {
-  /// Not in the library at all.
-  notInLibrary,
-
-  /// In the library and the EPUB file is on this device.
-  onDevice,
-
-  /// In the library ( cloud) but the EPUB must be downloaded again.
-  notOnDevice,
-}
+enum LibraryStatus { notInLibrary, onDevice, notOnDevice }
 
 class BooksRepository {
   final CacheRepository _cacheRepository;
@@ -44,16 +35,18 @@ class BooksRepository {
 
   static const Duration _cacheDuration = Duration(hours: 6);
 
+  Future<void> _writeQueue = Future.value();
 
-  CollectionReference<Map<String, dynamic>> get _collection =>
-      FirebaseFirestore.instance.collection('user_library');
+  Future<T> _serialized<T>(Future<T> Function() action) {
+    final result = _writeQueue.then((_) => action());
+    _writeQueue = result.then((_) {}, onError: (_) {});
+    return result;
+  }
 
-  
   Future<List<Book>> getTrendingBooks() async {
     List<Book>? cachedBooks;
 
     try {
-      // 1. Read the cache first.
       final cachedData = await _cacheRepository.get(CacheKeys.trendingBook);
 
       if (cachedData != null) {
@@ -76,19 +69,15 @@ class BooksRepository {
                 .toList();
           }
 
-          // 2. Return cached books if they are still valid.
           if (cachedBooks != null &&
               fetchedAt != null &&
               DateTime.now().difference(fetchedAt) < _cacheDuration &&
               !fetchedAt.isAfter(DateTime.now())) {
             return cachedBooks;
           }
-        } catch (_) {
-          // Invalid cache: continue to fetch fresh data.
-        }
+        } catch (_) {}
       }
 
-      // 3. Cache is missing or expired. Fetch from Open Library.
       final response = await _dio.get(
         '/search.json',
         queryParameters: {
@@ -103,7 +92,7 @@ class BooksRepository {
 
       final data = response.data as Map<String, dynamic>;
       final docs = data['docs'] as List<dynamic>? ?? [];
-      // 4. Convert Open Library JSON into your unified Book model.
+
       final books = docs.map((item) {
         final json = Map<String, dynamic>.from(item as Map);
 
@@ -140,7 +129,6 @@ class BooksRepository {
         });
       }).toList();
 
-      // 5. Cache the books and the time they were fetched.
       final cacheData = jsonEncode({
         'fetchedAt': DateTime.now().toIso8601String(),
         'books': books.map((book) => book.toMap()).toList(),
@@ -150,8 +138,6 @@ class BooksRepository {
 
       return books;
     } on DioException catch (error, stackTrace) {
-      
-
       if (cachedBooks != null && cachedBooks.isNotEmpty) {
         return cachedBooks;
       }
@@ -193,9 +179,7 @@ class BooksRepository {
               now.difference(fetchedAt) < _cacheDuration) {
             return cachedBooks;
           }
-        } catch (_) {
-          // Invalid cache: fetch fresh data.
-        }
+        } catch (_) {}
       }
 
       final response = await _dio.get(
@@ -206,7 +190,7 @@ class BooksRepository {
           'limit': 20,
           'fields':
               'key,title,author_name,first_publish_year,'
-              'cover_i,edition_count,subject,isbn,description'
+              'cover_i,edition_count,subject,isbn,description,'
               'ratings_average',
         },
       );
@@ -219,8 +203,6 @@ class BooksRepository {
 
         final key = json['key'] as String?;
         final coverId = json['cover_i'] as int?;
-
-        // print('yes');
 
         return Book.fromMap({
           'title': json['title'],
@@ -263,8 +245,6 @@ class BooksRepository {
 
       return books;
     } on DioException catch (error, stackTrace) {
-      
-
       if (cachedBooks != null && cachedBooks.isNotEmpty) {
         return cachedBooks;
       }
@@ -275,9 +255,6 @@ class BooksRepository {
 
   Future<List<Book>> searchBook({required String title}) async {
     try {
-      // 1. Read the cache first.
-
-      // 3. Cache is missing or expired. Fetch from Open Library.
       final response = await _dio.get(
         '/search.json',
         queryParameters: {
@@ -291,7 +268,7 @@ class BooksRepository {
 
       final data = response.data as Map<String, dynamic>;
       final docs = data['docs'] as List<dynamic>? ?? [];
-      // 4. Convert Open Library JSON into your unified Book model.
+
       final books = docs.map((item) {
         final json = Map<String, dynamic>.from(item as Map);
 
@@ -330,30 +307,18 @@ class BooksRepository {
 
       return books;
     } on DioException catch (error, stackTrace) {
-    
-
       rethrow;
     }
   }
 
-  // ---------------------------------------------------------------------
-  // Download check
-  // ---------------------------------------------------------------------
-
-  /// Looks the book up on Project Gutenberg (via Gutendex).
-  /// Returns the EPUB download URL, or 'None' if no matching EPUB exists.
-  /// Looks for a free EPUB: Project Gutenberg first, then the Internet
-  /// Archive. Returns the download URL, or 'None' if neither has one.
   Future<String?> checkDownload({
     required String title,
     required List<String> authors,
     String? openLibraryWorkId,
   }) async {
-    // 1. Gutenberg: clean, proofread editions.
     final gutenbergUrl = await _findGutenbergEpub(title, authors);
     if (gutenbergUrl != null) return gutenbergUrl;
 
-    // 2. Internet Archive fallback, matched by Open Library work ID.
     if (openLibraryWorkId != null) {
       final archiveUrl = await _findArchiveEpub(openLibraryWorkId);
       if (archiveUrl != null) return archiveUrl;
@@ -362,21 +327,16 @@ class BooksRepository {
     return 'None';
   }
 
-  /// Looks the book up on Project Gutenberg (via Gutendex).
-  /// Returns the EPUB download URL, or 'None' if no matching EPUB exists.
   Future<String?> _findGutenbergEpub(String title, List<String> authors) async {
     final dio = Dio(BaseOptions(connectTimeout: const Duration(seconds: 15)));
 
     final requestedSurnames = authors
-        .map(_surname)
+        .map(Helper.surname)
         .where((surname) => surname.isNotEmpty)
         .toList();
 
-    // Search with the main title only (no subtitle) to avoid noisy queries.
-    final searchTitle = _mainTitle(title).trim();
+    final searchTitle = Helper.mainTitle(title).trim();
 
-    // Gutendex returns 32 books per page, most downloaded first.
-    // Look through up to 3 pages before giving up.
     String? nextUrl = gutendexUrl;
     Map<String, dynamic>? query = {'search': searchTitle};
 
@@ -387,7 +347,6 @@ class BooksRepository {
         options: Options(receiveTimeout: const Duration(seconds: 30)),
       );
 
-      // The `next` URL already contains the query string.
       query = null;
 
       final data = Map<String, dynamic>.from(response.data as Map);
@@ -397,25 +356,23 @@ class BooksRepository {
         final candidate = Map<String, dynamic>.from(item as Map);
         final candidateTitle = candidate['title'] as String? ?? '';
 
-        if (!_titlesMatch(title, candidateTitle)) continue;
+        if (!Helper.titlesMatch(title, candidateTitle)) continue;
 
         final candidateSurnames = (candidate['authors'] as List<dynamic>? ?? [])
             .map((author) {
               final map = Map<String, dynamic>.from(author as Map);
-              return _surname(map['name'] as String? ?? '');
+              return Helper.surname(map['name'] as String? ?? '');
             })
             .where((surname) => surname.isNotEmpty)
             .toList();
 
-        // Open Library lists every contributor of every edition, so one
-        // matching author is enough. If either side has no author
-        // (anonymous works), the title match alone is accepted.
         final authorMatches =
             requestedSurnames.isEmpty ||
             candidateSurnames.isEmpty ||
             requestedSurnames.any(
               (requested) => candidateSurnames.any(
-                (candidateSurname) => _sameSurname(requested, candidateSurname),
+                (candidateSurname) =>
+                    Helper.sameSurname(requested, candidateSurname),
               ),
             );
 
@@ -428,8 +385,6 @@ class BooksRepository {
         final epubUrl = formats['application/epub+zip'];
 
         if (epubUrl is String && epubUrl.isNotEmpty) {
-          // Results are sorted by popularity, so the first match is the
-          // most downloaded edition.
           return epubUrl;
         }
       }
@@ -440,7 +395,6 @@ class BooksRepository {
     return null;
   }
 
-  /// English, free-to-download EPUB from the Internet Archive, or null.
   Future<String?> _findArchiveEpub(String workId) async {
     try {
       final dio = Dio(
@@ -450,8 +404,6 @@ class BooksRepository {
         ),
       );
 
-      // Same query you tested: items linked to this Open Library work that
-      // have an EPUB, most downloaded first.
       final query = Uri.encodeQueryComponent(
         'openlibrary_work:$workId AND format:EPUB',
       );
@@ -471,7 +423,6 @@ class BooksRepository {
       var checked = 0;
 
       for (final item in docs) {
-        // Each check is one request, so stop after a few candidates.
         if (checked >= 6) break;
 
         final doc = Map<String, dynamic>.from(item as Map);
@@ -482,7 +433,6 @@ class BooksRepository {
         checked++;
 
         try {
-          // Light request: only the item's metadata, not its file list.
           final meta = await dio.get(
             'https://archive.org/metadata/$identifier/metadata',
           );
@@ -495,20 +445,16 @@ class BooksRepository {
             return 'https://archive.org/download/$identifier/$identifier.epub';
           }
         } on DioException {
-          // Skip this candidate and try the next one.
           continue;
         }
       }
 
       return null;
     } on DioException {
-      // Archive unreachable: treat as "no link" so the UI does not hang.
       return null;
     }
   }
 
-  /// Free = not access-restricted AND clearly public domain or openly
-  /// licensed. Lending-library scans fail this check.
   bool _isFreeToDownload(Map<String, dynamic> metadata) {
     String text(String key) => metadata[key]?.toString().toLowerCase() ?? '';
 
@@ -531,8 +477,6 @@ class BooksRepository {
     return value == 'eng' || value == 'en' || value == 'english';
   }
 
-  /// Dio usually decodes JSON for us, but archive.org sometimes sends it
-  /// as plain text, so handle both.
   Map<String, dynamic> _asMap(dynamic raw) {
     final decoded = raw is String ? jsonDecode(raw) : raw;
     return Map<String, dynamic>.from(decoded as Map);
@@ -544,48 +488,38 @@ class BooksRepository {
 
     final user = FirebaseAuth.instance.currentUser;
 
-    final entry = await _findInCache(workId, user?.uid);
+    final entry = await Helper.findInCache(workId, user?.uid);
     if (entry != null) {
       return await getLocalFile(entry.id) != null
           ? LibraryStatus.onDevice
           : LibraryStatus.notOnDevice;
     }
 
-    if (user != null && await _findInFirestore(user.uid, workId)) {
+    if (user != null && await Helper.findInFirestore(user.uid, workId)) {
       return LibraryStatus.notOnDevice;
     }
 
     return LibraryStatus.notInLibrary;
   }
 
-
-
-  /// Every book in the library (from the cache, so it works offline).
-  /// Use [getLocalFile] on each one to see whether it must be downloaded.
   Future<List<UserLibrary>> getLibrary() async {
-    final library = await _loadLibrary(FirebaseAuth.instance.currentUser?.uid);
+    final library = await Helper.loadLibrary(
+      FirebaseAuth.instance.currentUser?.uid,
+    );
     return library.books;
   }
 
-  /// The EPUB file for a library book, or null if it is not on this device.
   Future<File?> getLocalFile(String id) async {
-    final directory = await _booksDirectory();
+    final directory = await Helper.booksDirectory();
     final file = File('${directory.path}/$id.epub');
     return await file.exists() ? file : null;
   }
 
-  /// Downloads the EPUB and saves the record to the cache, and to Firestore
-  /// when a user is signed in. The same method re-downloads a library book
-  /// on a new device: pass [UserLibrary.book] and [UserLibrary.downloadUrl].
   Future<UserLibrary> downloadBook({
     required Book book,
     required String downloadUrl,
     void Function(int received, int total)? onProgress,
   }) async {
-    // The library ID comes from the download URL:
-    //   Gutenberg        -> the number in the URL, e.g. "1342"
-    //   Internet Archive -> "ia_" + the item identifier,
-    //                       e.g. "ia_prideprejudice00aust"
     final uri = Uri.tryParse(downloadUrl);
     final String id;
 
@@ -606,31 +540,27 @@ class BooksRepository {
     }
     final user = FirebaseAuth.instance.currentUser;
 
-    final before = await _loadLibrary(user?.uid);
+    final before = await Helper.loadLibrary(user?.uid);
     final existing = before.findBook(id);
 
-    // Already on this device: nothing to download.
     if (existing != null && await getLocalFile(id) != null) {
       return existing;
     }
 
-    // Keep reading progress that is already in the cloud (new device).
     UserLibrary? remote;
 
     if (user != null) {
       try {
-        final snapshot = await _collection.doc('${user.uid}_$id').get();
+        final snapshot = await Helper.collection.doc('${user.uid}_$id').get();
         final remoteData = snapshot.data();
 
         if (snapshot.exists && remoteData != null) {
           remote = UserLibrary.fromMap(remoteData);
         }
-      } on FirebaseException {
-        // Offline or unavailable: continue with local data only.
-      }
+      } on FirebaseException {}
     }
 
-    final directory = await _booksDirectory();
+    final directory = await Helper.booksDirectory();
 
     if (!await directory.exists()) {
       await directory.create(recursive: true);
@@ -662,7 +592,6 @@ class BooksRepository {
         throw Exception('The downloaded EPUB file is empty.');
       }
 
-      // Replace an old file only after a successful download.
       if (await destination.exists()) {
         await destination.delete();
       }
@@ -676,8 +605,6 @@ class BooksRepository {
       rethrow;
     }
 
-    // Open Library returns hundreds of ISBNs and subjects for some books.
-    // Trim them so the cache and Firestore records stay small.
     final fresh =
         existing ??
         UserLibrary(
@@ -695,22 +622,23 @@ class BooksRepository {
           dateAdded: DateTime.now(),
         );
 
-    final record = _pickNewer(fresh, remote).copyWith(downloadUrl: downloadUrl);
+    final record = Helper.pickNewer(
+      fresh,
+      remote,
+    ).copyWith(downloadUrl: downloadUrl);
 
-    // Read again before saving: another download may have finished while
-    // this one was running, and we must not overwrite its record.
-    final latest = await _loadLibrary(user?.uid);
+    await _serialized(() async {
+      final latest = await Helper.loadLibrary(user?.uid);
 
-    await _cacheRepository.save(
-      CacheKeys.library,
-      latest.addOrUpdateBook(record).toJson(),
-    );
+      await _cacheRepository.save(
+        CacheKeys.library,
+        latest.addOrUpdateBook(record).toJson(),
+      );
+    });
 
     if (user != null) {
-      // Not awaited: offline, Firestore queues the write and sends it
-      // automatically when the connection returns.
       unawaited(
-        _collection
+        Helper.collection
             .doc('${user.uid}_$id')
             .set({...record.toMap(), 'userId': user.uid})
             .catchError((_) {}),
@@ -720,9 +648,6 @@ class BooksRepository {
     return record;
   }
 
-  /// Saves reading progress. Always written to the cache; written to
-  /// Firestore only when [syncToCloud] is true (call it when the reader
-  /// closes or the app goes to the background).
   Future<UserLibrary> updateProgress({
     required String id,
     required double progress,
@@ -730,87 +655,96 @@ class BooksRepository {
     int? totalPages,
     Map<String, dynamic>? locator,
     bool syncToCloud = false,
-  }) async {
-    final user = FirebaseAuth.instance.currentUser;
-    final library = await _loadLibrary(user?.uid);
-    final entry = library.findBook(id);
+  }) {
+    return _serialized(() async {
+      final user = FirebaseAuth.instance.currentUser;
+      final library = await Helper.loadLibrary(user?.uid);
+      final entry = library.findBook(id);
 
-    if (entry == null) {
-      throw Exception('This book is not in your library.');
-    }
+      if (entry == null) {
+        throw Exception('This book is not in your library.');
+      }
 
-    final updated = entry.copyWith(
-      progress: progress,
-      currentPage: currentPage ?? entry.currentPage,
-      totalPages: totalPages ?? entry.totalPages,
-      locator: locator ?? entry.locator,
-      lastReadAt: DateTime.now(),
-    );
-
-    await _cacheRepository.save(
-      CacheKeys.library,
-      library.addOrUpdateBook(updated).toJson(),
-    );
-
-    if (syncToCloud && user != null) {
-      unawaited(
-        _collection
-            .doc('${user.uid}_$id')
-            .set({...updated.toMap(), 'userId': user.uid})
-            .catchError((_) {}),
+      final updated = entry.copyWith(
+        progress: progress,
+        currentPage: currentPage ?? entry.currentPage,
+        totalPages: totalPages ?? entry.totalPages,
+        locator: locator ?? entry.locator,
+        lastReadAt: DateTime.now(),
       );
-    }
 
-    return updated;
+      await _cacheRepository.save(
+        CacheKeys.library,
+        library.addOrUpdateBook(updated).toJson(),
+      );
+
+      if (syncToCloud && user != null) {
+        unawaited(
+          Helper.collection
+              .doc('${user.uid}_$id')
+              .set({...updated.toMap(), 'userId': user.uid})
+              .catchError((_) {}),
+        );
+      }
+
+      return updated;
+    });
   }
 
   Future<void> syncLibrary() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
 
-    final local = await _loadLibrary(user.uid);
-
-    final merged = <String, UserLibrary>{
-      for (final entry in local.books) entry.id: entry,
-    };
-
-    // IDs the cloud still needs: local-only records and records where the
-    // local copy is newer.
-    final toPush = <String>{...merged.keys};
-
-    final snapshot = await _collection
+    final snapshot = await Helper.collection
         .where('userId', isEqualTo: user.uid)
         .get();
 
-    for (final doc in snapshot.docs) {
-      final remote = UserLibrary.fromMap(doc.data());
-      final mine = merged[remote.id];
+    final remoteEntries = [
+      for (final doc in snapshot.docs) UserLibrary.fromMap(doc.data()),
+    ];
 
-      if (mine == null) {
-        merged[remote.id] = remote;
-        continue;
+    final toWrite = await _serialized<Map<String, UserLibrary>?>(() async {
+      final local = await Helper.loadLibrary(user.uid);
+
+      final merged = <String, UserLibrary>{
+        for (final entry in local.books) entry.id: entry,
+      };
+
+      final toPush = <String>{...merged.keys};
+
+      for (final remote in remoteEntries) {
+        final mine = merged[remote.id];
+
+        if (mine == null) {
+          merged[remote.id] = remote;
+          continue;
+        }
+
+        final winner = Helper.pickNewer(mine, remote);
+        merged[remote.id] = winner;
+
+        if (identical(winner, remote)) {
+          toPush.remove(remote.id);
+        }
       }
 
-      final winner = _pickNewer(mine, remote);
-      merged[remote.id] = winner;
+      await _cacheRepository.save(
+        CacheKeys.library,
+        Library(userId: user.uid, books: merged.values.toList()).toJson(),
+      );
 
-      if (identical(winner, remote)) {
-        toPush.remove(remote.id);
-      }
-    }
+      if (toPush.isEmpty) return null;
 
-    await _cacheRepository.save(
-      CacheKeys.library,
-      Library(userId: user.uid, books: merged.values.toList()).toJson(),
-    );
+      return {for (final id in toPush) id: merged[id]!};
+    });
 
-    if (toPush.isEmpty) return;
+    if (toWrite == null) return;
 
     final batch = FirebaseFirestore.instance.batch();
 
-    for (final id in toPush) {
-      batch.set(_collection.doc('${user.uid}_$id'), {
-        ...merged[id]!.toMap(),
+    for (final entry in toWrite.entries) {
+      batch.set(Helper.collection.doc('${user.uid}_${entry.key}'), {
+        ...entry.value.toMap(),
         'userId': user.uid,
       });
     }
@@ -818,208 +752,14 @@ class BooksRepository {
     unawaited(batch.commit().catchError((_) {}));
   }
 
-  /// Call on sign-out. Gives pending cloud writes a few seconds to go out,
-  /// then deletes every downloaded EPUB and the cached library.
   Future<void> clearLibrary() async {
     try {
       await FirebaseFirestore.instance.waitForPendingWrites().timeout(
         const Duration(seconds: 5),
       );
-    } catch (_) {
-      // Offline or slow: continue. Unsent progress is lost.
-    }
+    } catch (_) {}
 
-    await _wipeLocal();
-  }
-
-  // ---------------------------------------------------------------------
-  // Private helpers
-  // ---------------------------------------------------------------------
-
-  Future<Library?> _readCache() async {
-    final cached = await _cacheRepository.get(CacheKeys.library);
-
-    if (cached == null) return null;
-
-    try {
-      return Library.fromJson(cached);
-    } catch (_) {
-      return null;
-    }
-  }
-
-  /// Reads the cached library and enforces ownership.
-  /// Guest data (userId == null) and the current user's data are kept.
-  /// Data that belongs to a different account is deleted, files included.
-  Future<Library> _loadLibrary(String? uid) async {
-    final cached = await _readCache();
-
-    if (cached == null) return Library(userId: uid);
-
-    if (cached.userId == null || cached.userId == uid) return cached;
-
-    await _wipeLocal();
-    return Library(userId: uid);
-  }
-
-  Future<void> _wipeLocal() async {
-    final directory = await _booksDirectory();
-
-    if (await directory.exists()) {
-      await directory.delete(recursive: true);
-    }
-
-    await _cacheRepository.remove(CacheKeys.library);
-  }
-
-  Future<Directory> _booksDirectory() async {
-    final root = await getApplicationDocumentsDirectory();
-    return Directory('${root.path}/inkling_books');
-  }
-
-  /// Newer lastReadAt wins. If neither is newer (or both are null), the
-  /// remote copy wins.
-  UserLibrary _pickNewer(UserLibrary local, UserLibrary? remote) {
-    if (remote == null) return local;
-
-    final localTime = local.lastReadAt;
-    final remoteTime = remote.lastReadAt;
-
-    if (localTime != null &&
-        (remoteTime == null || localTime.isAfter(remoteTime))) {
-      return local;
-    }
-
-    return remote;
-  }
-
-  Future<UserLibrary?> _findInCache(String workId, String? uid) async {
-    final cached = await _readCache();
-
-    // Ignore a cache that belongs to another account.
-    if (cached == null || (cached.userId != null && cached.userId != uid)) {
-      return null;
-    }
-
-    for (final entry in cached.books) {
-      if (entry.book.openLibraryWorkId == workId) return entry;
-    }
-
-    return null;
-  }
-
-  Future<bool> _findInFirestore(String uid, String workId) async {
-    try {
-      final snapshot = await _collection
-          .where('userId', isEqualTo: uid)
-          .where('book.openLibraryWorkId', isEqualTo: workId)
-          .limit(1)
-          .get();
-
-      return snapshot.docs.isNotEmpty;
-    } on FirebaseException {
-      // Offline with nothing stored locally: treat as not in the library.
-      return false;
-    }
-  }
-
- 
-  bool _titlesMatch(String requested, String result) {
-    final requestedKeys = {
-      _titleKey(requested),
-      _titleKey(_mainTitle(requested)),
-    }..remove('');
-
-    final resultKeys = {_titleKey(result), _titleKey(_mainTitle(result))}
-      ..remove('');
-
-    return requestedKeys.any(resultKeys.contains);
-  }
-
-  String _mainTitle(String title) {
-    return title.split(RegExp(r'[:;]|\s+or[,\s]|\s+\(')).first;
-  }
-
-  String _titleKey(String title) {
-    return _normalizeBookText(title)
-        .replaceFirst(RegExp(r'^(the|a|an)\s+'), '');
-  }
-
-
-  String _surname(String name) {
-    final surnamePart = name.contains(',') ? name.split(',').first : name;
-
-    final words = _normalizeBookText(surnamePart)
-        .split(' ')
-        .where((word) => word.isNotEmpty)
-        .toList();
-
-    const suffixes = {'jr', 'sr', 'ii', 'iii'};
-
-    while (words.length > 1 && suffixes.contains(words.last)) {
-      words.removeLast();
-    }
-
-    return words.isEmpty ? '' : words.last;
-  }
-
-  /// Same surname, allowing small spelling differences from
-  /// transliteration (dostoevsky / dostoyevsky / dostoyevski).
-  /// Short surnames (4 letters or fewer) must match exactly.
-  bool _sameSurname(String a, String b) {
-    if (a == b) return true;
-
-    final shortest = a.length < b.length ? a.length : b.length;
-    if (shortest <= 4) return false;
-
-    final longest = a.length > b.length ? a.length : b.length;
-
-    return _editDistance(a, b) <= (longest * 0.25).floor();
-  }
-
-  /// Levenshtein distance: the number of single-character edits needed
-  /// to turn [a] into [b].
-  int _editDistance(String a, String b) {
-    if (a == b) return 0;
-    if (a.isEmpty) return b.length;
-    if (b.isEmpty) return a.length;
-
-    var previous = List<int>.generate(b.length + 1, (i) => i);
-
-    for (var i = 1; i <= a.length; i++) {
-      final current = List<int>.filled(b.length + 1, 0);
-      current[0] = i;
-
-      for (var j = 1; j <= b.length; j++) {
-        final cost = a[i - 1] == b[j - 1] ? 0 : 1;
-
-        var best = current[j - 1] + 1;
-        if (previous[j] + 1 < best) best = previous[j] + 1;
-        if (previous[j - 1] + cost < best) best = previous[j - 1] + cost;
-
-        current[j] = best;
-      }
-
-      previous = current;
-    }
-
-    return previous[b.length];
-  }
-
-  String _normalizeBookText(String value) {
-    return value
-        .toLowerCase()
-        .replaceAll(RegExp("['’‘`]"), '')
-        .replaceAll(RegExp('[áàâäãå]'), 'a')
-        .replaceAll(RegExp('[éèêë]'), 'e')
-        .replaceAll(RegExp('[íìîï]'), 'i')
-        .replaceAll(RegExp('[óòôöõ]'), 'o')
-        .replaceAll(RegExp('[úùûü]'), 'u')
-        .replaceAll('ñ', 'n')
-        .replaceAll('ç', 'c')
-        .replaceAll(RegExp(r'[^a-z0-9\s]'), ' ')
-        .replaceAll(RegExp(r'\s+'), ' ')
-        .trim();
+    await _serialized(Helper.wipeLocal);
   }
 }
 

@@ -1,9 +1,9 @@
-import 'package:book/features/ask/screen/ask_screen.dart';
-import 'package:book/features/home/screen/home_screen.dart';
-import 'package:book/features/libarary/screen/library_screen.dart';
-import 'package:book/features/main_screen/widget/bottom_bar.dart';
-import 'package:book/features/profile/screen/profile_screen.dart';
-import 'package:book/features/search/screen/search_screen.dart';
+import 'package:inkling/features/ask/screen/ask_screen.dart';
+import 'package:inkling/features/home/screen/home_screen.dart';
+import 'package:inkling/features/libarary/screen/library_screen.dart';
+import 'package:inkling/features/main_screen/widget/bottom_bar.dart';
+import 'package:inkling/features/profile/screen/profile_screen.dart';
+import 'package:inkling/features/search/screen/search_screen.dart';
 import 'package:bottom_navigator/bottom_navigator.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

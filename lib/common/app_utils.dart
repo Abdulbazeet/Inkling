@@ -1,4 +1,4 @@
-import 'package:book/features/onboard/widget/onboard_widget.dart';
+import 'package:inkling/features/onboard/widget/onboard_widget.dart';
 import 'package:flutter/material.dart';
 
 class AppUtils {
@@ -21,5 +21,4 @@ class AppUtils {
       'subtitle': 'Your place, highlights, and notes follow you from phone to laptop, with a gentle daily reading habit.',
     },
   ];
-  
 }

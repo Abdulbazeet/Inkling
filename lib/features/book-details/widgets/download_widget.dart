@@ -1,4 +1,4 @@
-import 'package:book/config/service/books_repository.dart';
+import 'package:inkling/config/service/books_repository.dart';
 import 'package:flutter/material.dart';
 
 Widget buildDownloadAction({

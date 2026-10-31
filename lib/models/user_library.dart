@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:book/models/books.dart';
+import 'package:inkling/models/books.dart';
 
 const Object _notProvided = Object();
 

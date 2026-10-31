@@ -1,5 +1,5 @@
-import 'package:book/common/app_theme.dart';
-import 'package:book/common/app_utils.dart';
+import 'package:inkling/common/app_theme.dart';
+import 'package:inkling/common/app_utils.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -64,7 +64,7 @@ class _OnboardScreenState extends ConsumerState<OnboardScreen> {
                 effect: ExpandingDotsEffect(
                   dotColor: context.colors.textPrimary.withValues(alpha: .5),
                   activeDotColor: context.colors.accent,
-                  expansionFactor: 2.0
+                  expansionFactor: 2.0,
                   //  dotWidth: 10,//
                 ),
                 onDotClicked: (index) {

@@ -1,13 +1,13 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
-import 'package:book/config/service/books_repository.dart';
-import 'package:book/config/service/cache_keys.dart';
-import 'package:book/models/user_prefrence.dart';
-import 'package:book/models/users.dart';
+import 'package:inkling/config/service/books_repository.dart';
+import 'package:inkling/config/service/cache_keys.dart';
+import 'package:inkling/models/user_prefrence.dart';
+import 'package:inkling/models/users.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'package:book/config/service/cache_repository.dart';
+import 'package:inkling/config/service/cache_repository.dart';
 
 // Adjust this path to wherever books_repository.dart lives in your project.
 
@@ -81,7 +81,7 @@ class AuthRepository {
       if (userDoc.exists && data != null) {
         final userData = Users.fromMap(data);
 
-      await cacheRepository.save(CacheKeys.userData, userData.toJson());
+        await cacheRepository.save(CacheKeys.userData, userData.toJson());
       } else {
         final userData = Users(
           id: user.uid,
@@ -101,7 +101,7 @@ class AuthRepository {
       } catch (_) {}
 
       return userCredential.user!.email!;
-    // return accessToken;
+      // return accessToken;
     } on FirebaseAuthException catch (error) {
       final message = error.message ?? 'Sign in failed';
       throw Exception(message);

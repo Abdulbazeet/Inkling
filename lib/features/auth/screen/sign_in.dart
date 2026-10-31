@@ -1,7 +1,7 @@
-import 'package:book/common/app_theme.dart';
-import 'package:book/config/widget/snack_bar.dart';
-import 'package:book/features/auth/service/auth_notifier.dart';
-import 'package:book/models/user_prefrence.dart';
+import 'package:inkling/common/app_theme.dart';
+import 'package:inkling/config/widget/snack_bar.dart';
+import 'package:inkling/features/auth/service/auth_notifier.dart';
+import 'package:inkling/models/user_prefrence.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';

@@ -1,8 +1,7 @@
-import 'package:book/common/app_theme.dart';
-import 'package:book/config/service/books_notifier.dart';
-import 'package:book/config/service/books_repository.dart';
-import 'package:book/features/libarary/widgets/library_book_widgets.dart';
-import 'package:book/models/user_library.dart';
+import 'package:inkling/common/app_theme.dart';
+import 'package:inkling/config/service/library_notifier.dart';
+import 'package:inkling/features/libarary/widgets/library_book_widgets.dart';
+import 'package:inkling/models/user_library.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -16,44 +15,24 @@ class LibraryScreen extends ConsumerStatefulWidget {
 class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   List<String> types = ['All', 'Reading', 'Finished'];
   int index = 0;
-  List<UserLibrary>? allBooks;
-  List<UserLibrary>? currentlyReadingBooks;
-  List<UserLibrary>? finishedBooks;
-
-  Future<void> _loadLibrary() async {
-    try {
-      final notifier = ref.read(bookNotifierProvider.notifier);
-
-      final all = await notifier.getLibrary();
-
-      if (!mounted) return;
-
-      setState(() {
-        allBooks = all;
-        currentlyReadingBooks = all
-            .where((book) => book.currentPage >= 1)
-            .toList();
-        finishedBooks = all.where((book) => book.isFinished).toList();
-      });
-    } catch (e, st) {
-      debugPrint('Failed to load library: $e');
-      debugPrintStack(stackTrace: st);
-    }
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _loadLibrary();
-  }
 
   @override
   Widget build(BuildContext context) {
+    final libraryAsync = ref.watch(libraryProvider);
+
+    final allBooks = libraryAsync.value ?? <UserLibrary>[];
+    final currentlyReadingBooks = allBooks
+        .where((book) => book.progress > 0 && !book.isFinished)
+        .toList();
+    final finishedBooks = allBooks.where((book) => book.isFinished).toList();
+
     final books = switch (index) {
-      0 => allBooks ?? <UserLibrary>[],
-      1 => currentlyReadingBooks ?? <UserLibrary>[],
-      _ => finishedBooks ?? <UserLibrary>[],
+      0 => allBooks,
+      1 => currentlyReadingBooks,
+      _ => finishedBooks,
     };
+
+    final isFirstLoad = libraryAsync.isLoading && !libraryAsync.hasValue;
 
     return Scaffold(
       body: SafeArea(
@@ -123,7 +102,14 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                       ),
                     ),
 
-                    if (books.isEmpty)
+                    if (isFirstLoad)
+                      const SliverToBoxAdapter(
+                        child: Padding(
+                          padding: EdgeInsets.only(top: 40),
+                          child: Center(child: CircularProgressIndicator()),
+                        ),
+                      )
+                    else if (books.isEmpty)
                       SliverToBoxAdapter(
                         child: Column(
                           mainAxisSize: .max,

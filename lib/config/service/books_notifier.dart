@@ -1,10 +1,11 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:book/config/service/books_repository.dart';
-import 'package:book/config/service/download_notifier.dart';
-import 'package:book/models/books.dart';
-import 'package:book/models/user_library.dart';
+import 'package:inkling/config/service/books_repository.dart';
+import 'package:inkling/config/service/download_notifier.dart';
+import 'package:inkling/config/service/library_notifier.dart';
+import 'package:inkling/models/books.dart';
+import 'package:inkling/models/user_library.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -85,7 +86,6 @@ class BooksNotifier extends AsyncNotifier<List<Book>> {
       return 'None';
     }
   }
-
 
   Future<UserLibrary> downloadBook({
     required Book book,

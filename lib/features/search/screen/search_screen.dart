@@ -1,8 +1,8 @@
-import 'package:book/common/app_theme.dart';
-import 'package:book/config/service/books_notifier.dart';
-import 'package:book/features/search/screen/loading_search.dart';
-import 'package:book/features/search/widgets/list_search.dart';
-import 'package:book/models/books.dart';
+import 'package:inkling/common/app_theme.dart';
+import 'package:inkling/config/service/books_notifier.dart';
+import 'package:inkling/features/search/screen/loading_search.dart';
+import 'package:inkling/features/search/widgets/list_search.dart';
+import 'package:inkling/models/books.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 

@@ -1,7 +1,7 @@
-import 'package:book/common/app_theme.dart';
-import 'package:book/models/user_library.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:inkling/common/app_theme.dart';
+import 'package:inkling/models/user_library.dart';
 
 class LibraryBookWidgets extends StatefulWidget {
   final UserLibrary? userLibrary;

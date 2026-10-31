@@ -1,10 +1,10 @@
 // ignore_for_file: use_build_context_synchronously
 
-import 'package:book/config/service/cache_keys.dart';
-import 'package:book/config/service/cache_repository.dart';
-import 'package:book/features/auth/service/auth_notifier.dart';
-import 'package:book/features/auth/service/auth_repository.dart';
-import 'package:book/models/user_prefrence.dart';
+import 'package:inkling/config/service/cache_keys.dart';
+import 'package:inkling/config/service/cache_repository.dart';
+import 'package:inkling/features/auth/service/auth_notifier.dart';
+import 'package:inkling/features/auth/service/auth_repository.dart';
+import 'package:inkling/models/user_prefrence.dart';
 import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
