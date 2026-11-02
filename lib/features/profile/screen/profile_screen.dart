@@ -41,6 +41,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
 
   String dailyGoal = "20";
   bool reminderEnabled = true;
+  bool spoilerGuardEnabled = true;
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -98,7 +99,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 ProfileWidget(
                   title: 'Daily goal',
                   subtitle: 'Specify how long you want to read each day',
-                  value: '$dailyGoal min',
+                  child: Text(
+                    "$dailyGoal min",
+                    style: context.text.bodyMedium?.copyWith(
+                      color: context.colors.textPrimary,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                   children: [
                     Row(
                       mainAxisAlignment: .spaceBetween,
@@ -167,6 +174,32 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       ],
                     ),
                   ],
+                ),
+                SizedBox(height: 20),
+                ProfileWidget(
+                  title: "Spoiler guard",
+                  subtitle: "Prevent accidental exposure of spoilers",
+                  child: Switch(
+                    value: spoilerGuardEnabled,
+                    onChanged: (value) {
+                      setState(() {
+                        spoilerGuardEnabled = value;
+                      });
+                    },
+                  ),
+                ),
+                SizedBox(height: 20),
+                ProfileWidget(
+                  title: "Upgrade to premium",
+                  // subtitle: "",
+                  // child: Switch(
+                  //   value: spoilerGuardEnabled,
+                  //   onChanged: (value) {
+                  //     setState(() {
+                  //       spoilerGuardEnabled = value;
+                  //     });
+                  //   },
+                  // ),
                 ),
               ],
             ),

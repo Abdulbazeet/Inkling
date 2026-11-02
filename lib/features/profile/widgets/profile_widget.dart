@@ -3,15 +3,15 @@ import 'package:inkling/common/app_theme.dart';
 
 class ProfileWidget extends StatelessWidget {
   final String title;
-  final String subtitle;
-  final String? value;
+  final String? subtitle;
+  final Widget? child;
   final List<Widget> children;
 
   const ProfileWidget({
     super.key,
     required this.title,
-    required this.subtitle,
-    this.value,
+     this.subtitle,
+    this.child,
     this.children = const [],
   });
 
@@ -45,8 +45,9 @@ class ProfileWidget extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 3),
+                    if(subtitle != null)
                     Text(
-                      subtitle,
+                      subtitle!,
                       style: context.text.bodySmall?.copyWith(
                         color: context.colors.textPrimary.withValues(alpha: .6),
                       ),
@@ -54,26 +55,7 @@ class ProfileWidget extends StatelessWidget {
                   ],
                 ),
               ),
-              if (value != null) ...[
-                const SizedBox(width: 12),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: context.colors.accent.withValues(alpha: .15),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(
-                    value!,
-                    style: context.text.bodyMedium?.copyWith(
-                      color: context.colors.accent,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-              ],
+              if (child != null) ...[const SizedBox(width: 12), child!],
             ],
           ),
           for (final child in children) ...[

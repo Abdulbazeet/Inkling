@@ -1,6 +1,7 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
 import 'package:inkling/config/service/books_repository.dart';
 import 'package:inkling/config/service/cache_keys.dart';
+import 'package:inkling/features/reader/services/reading_repository.dart';
 import 'package:inkling/models/user_prefrence.dart';
 import 'package:inkling/models/users.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -14,9 +15,13 @@ import 'package:inkling/config/service/cache_repository.dart';
 class AuthRepository {
   final CacheRepository _cacheRepository;
   final BooksRepository _booksRepository;
+  final ReadingRepository _readingRepository;
+ 
   AuthRepository({
     required this._cacheRepository,
     required this._booksRepository,
+      required this._readingRepository,
+
   });
 
   Future<String> signUp({
@@ -46,6 +51,8 @@ class AuthRepository {
       // never block sign-up.
       try {
         await _booksRepository.syncLibrary();
+          await _readingRepository.syncReadingDays();
+
       } catch (_) {}
 
       return userCredential.user!.email!;
@@ -217,9 +224,11 @@ class AuthRepository {
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
   final cacheRepository = ref.read(cacheRepositoryProvider);
   final booksRepository = ref.read(booksRepositoryProvider);
+  final readingRepository = ref.read(readingRepositoryProvider);
 
   return AuthRepository(
     cacheRepository: cacheRepository,
     booksRepository: booksRepository,
+    readingRepository: readingRepository,
   );
 });

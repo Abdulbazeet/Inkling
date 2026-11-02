@@ -1,108 +1,135 @@
+
 import 'dart:convert';
 
-// ignore_for_file: public_member_api_docs, sort_constructors_first
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 class UserPreference {
   final String? user_id;
   final String? daily_goal;
-  bool? daily_reminder = true;
+  final bool daily_reminder;
   final DateTime? reminder_time;
-  final bool is_premium = false;
+  final bool is_premium;
   final String? premium_type;
   final DateTime? created_at;
   final DateTime? updated_at;
-  List<String>? genre = [];
-  UserPreference({
+  final List<String> genre;
+
+  const UserPreference({
     this.user_id,
     this.daily_goal,
-    this.daily_reminder,
+    this.daily_reminder = true,
     this.reminder_time,
+    this.is_premium = false,
     this.premium_type,
     this.created_at,
     this.updated_at,
-    this.genre,
+    this.genre = const [],
   });
 
   Map<String, dynamic> toMap() {
-    return <String, dynamic>{
+    return {
       'user_id': user_id,
       'daily_goal': daily_goal,
-      'reminder_time': reminder_time?.toUtc().toIso8601String(),
+      'daily_reminder': daily_reminder,
+      'reminder_time': reminder_time?.millisecondsSinceEpoch.toString(),
+      'is_premium': is_premium,
       'premium_type': premium_type,
-      'created_at': created_at?.toUtc().toIso8601String(),
-      'updated_at': updated_at?.toUtc().toIso8601String(),
+      'created_at': created_at?.millisecondsSinceEpoch,
+      'updated_at': updated_at?.millisecondsSinceEpoch,
       'genre': genre,
     };
   }
 
   factory UserPreference.fromMap(Map<String, dynamic> map) {
     return UserPreference(
-      user_id: map['user_id'] != null ? map['user_id'] as String : null,
-      daily_goal: map['daily_goal'] != null
-          ? map['daily_goal'] as String
-          : null,
+      user_id: map['user_id'] as String?,
+      daily_goal: map['daily_goal']?.toString(),
 
-      premium_type: map['premium_type'] != null
-          ? map['premium_type'] as String
-          : null,
-      created_at: map['created_at'] != null
-          ? parseDateTime(map['created_at'])
-          : null,
-      updated_at: map['updated_at'] != null
-          ? parseDateTime(map['updated_at'])
-          : null,
-      reminder_time: map['reminder_time'] != null
-          ? parseDateTime(map['reminder_time'])
-          : null,
-      genre: List<String>.from(map['genre'] ?? []),
+      daily_reminder: map['daily_reminder'] as bool? ?? true,
+
+      reminder_time: _parseDateTime(map['reminder_time']),
+
+      is_premium: map['is_premium'] as bool? ?? false,
+
+      premium_type: map['premium_type'] as String?,
+
+      created_at: _parseDateTime(map['created_at']),
+
+      updated_at: _parseDateTime(map['updated_at']),
+
+      genre: map['genre'] != null
+          ? List<String>.from(map['genre'])
+          : const [],
     );
+  }
+
+  static DateTime? _parseDateTime(dynamic value) {
+    if (value == null) return null;
+
+    if (value is DateTime) {
+      return value;
+    }
+
+    if (value is Timestamp) {
+      return value.toDate();
+    }
+
+    if (value is int) {
+      return DateTime.fromMillisecondsSinceEpoch(value);
+    }
+
+    if (value is String) {
+      // First, check if it is a Unix timestamp in milliseconds.
+      final milliseconds = int.tryParse(value);
+
+      if (milliseconds != null) {
+        return DateTime.fromMillisecondsSinceEpoch(
+          milliseconds,
+        );
+      }
+
+      // Otherwise, try parsing a standard date string.
+      return DateTime.tryParse(value);
+    }
+
+    return null;
   }
 
   String toJson() => json.encode(toMap());
 
-  factory UserPreference.fromJson(String source) =>
-      UserPreference.fromMap(json.decode(source) as Map<String, dynamic>);
+  factory UserPreference.fromJson(String source) {
+    return UserPreference.fromMap(
+      json.decode(source) as Map<String, dynamic>,
+    );
+  }
 
   UserPreference copyWith({
     String? user_id,
     String? daily_goal,
     bool? daily_reminder,
     DateTime? reminder_time,
+    bool? is_premium,
     String? premium_type,
     DateTime? created_at,
     DateTime? updated_at,
     List<String>? genre,
+    bool clearReminderTime = false,
+    bool clearPremiumType = false,
   }) {
     return UserPreference(
       user_id: user_id ?? this.user_id,
       daily_goal: daily_goal ?? this.daily_goal,
       daily_reminder: daily_reminder ?? this.daily_reminder,
-      reminder_time: reminder_time ?? this.reminder_time,
-      premium_type: premium_type ?? this.premium_type,
+      reminder_time: clearReminderTime
+          ? null
+          : reminder_time ?? this.reminder_time,
+      is_premium: is_premium ?? this.is_premium,
+      premium_type: clearPremiumType
+          ? null
+          : premium_type ?? this.premium_type,
       created_at: created_at ?? this.created_at,
       updated_at: updated_at ?? this.updated_at,
       genre: genre ?? this.genre,
     );
-  }
-
-  //
-  static DateTime parseDateTime(dynamic value) {
-    if (value is int) {
-      return DateTime.fromMillisecondsSinceEpoch(value);
-    }
-
-    if (value is String) {
-      final parsed = DateTime.tryParse(value);
-
-      if (parsed != null) {
-        return parsed;
-      }
-
-      final milliseconds = int.tryParse(value);
-      if (milliseconds != null) {
-        return DateTime.fromMillisecondsSinceEpoch(milliseconds);
-      }
-    }
-
-    throw FormatException('Invalid date value: $value');
   }
 }

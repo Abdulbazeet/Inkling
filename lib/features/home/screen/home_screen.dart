@@ -8,6 +8,7 @@ import 'package:inkling/features/home/widgets/continue_reading_widget.dart'
     show ContinueReadingWidget;
 import 'package:inkling/features/home/widgets/recap_widget.dart';
 import 'package:inkling/features/home/widgets/streak_widget.dart';
+import 'package:inkling/features/reader/services/reading_repository.dart';
 import 'package:inkling/models/books.dart';
 import 'package:inkling/models/user_prefrence.dart';
 import 'package:inkling/models/users.dart';
@@ -23,7 +24,8 @@ class HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _HomeScreenState extends ConsumerState<HomeScreen> {
-  // ---- layout numbers you can tune ---------------------------------------
+  bool reached = false;
+  UserPreference? prefs;
   static const double _barHeight = 64; // the app bar that stays on top
   static const double _heroFactor =
       0.32; // hero height as a share of the screen
@@ -57,6 +59,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     if (prefs == null) return "/ 20 mins";
 
     final preference = UserPreference.fromJson(prefs);
+    setState(() {
+      this.prefs = preference;
+    });
     return "/ ${preference.daily_goal}mins";
   }
 
@@ -86,6 +91,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
   }
 
+  int minutes = 0;
+  Future<void> _checkGoal() async {
+    await _goalFuture;
+    final seconds = await ref.read(readingRepositoryProvider).todaySeconds();
+    final goal = int.tryParse(prefs?.daily_goal ?? '') ?? 20;
+    if (!mounted) return;
+
+    setState(() {
+      minutes = seconds ~/ 60;
+      reached = minutes >= goal;
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -95,6 +113,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           : 0;
     });
     _loadBooks();
+    _checkGoal();
   }
 
   @override
@@ -186,11 +205,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
                                       Text(
-                                        "0 ",
+                                        '$minutes ',
                                         style: AppType.heroNumber(
                                           context.colors.textPrimary,
                                         ),
                                       ),
+
                                       FutureBuilder<String>(
                                         future: _goalFuture,
                                         builder: (context, snapshot) {
@@ -343,7 +363,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                     future: _goalFuture,
                                     builder: (context, snapshot) {
                                       return Text(
-                                        "0 ${snapshot.data ?? ''}",
+                                        "$minutes ${snapshot.data ?? ''}",
                                         style: AppType.headline(
                                           context.colors.textPrimary,
                                         ),

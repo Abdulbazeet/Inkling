@@ -7,6 +7,7 @@ import 'package:inkling/common/app_theme.dart';
 import 'package:inkling/config/service/books_notifier.dart';
 import 'package:inkling/config/service/download_notifier.dart';
 import 'package:inkling/config/service/library_notifier.dart';
+import 'package:inkling/features/reader/services/reading_repository.dart';
 import 'package:inkling/models/user_library.dart';
 
 class ReaderScreen extends ConsumerStatefulWidget {
@@ -24,6 +25,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   late final LibraryNotifier _library;
   late final ValueNotifier<double> _progress;
   late UserLibrary _entry;
+  late final ReadingRepository _reading;
+  DateTime? _lastHeartbeat;
+  int _cacheSeconds = 0;
+  int _cloudSeconds = 0;
 
   final EpubController _epubController = EpubController();
 
@@ -76,6 +81,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     _library = ref.read(libraryProvider.notifier);
     _entry = widget.entry;
     _progress = ValueNotifier(_entry.progress);
+    _reading = ref.read(readingRepositoryProvider);
 
     _prepare();
   }
@@ -84,6 +90,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _saveTimer?.cancel();
+    _accrue();
     unawaited(_save(syncToCloud: true));
     _progress.dispose();
     super.dispose();
@@ -92,9 +99,24 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) {
+      _accrue();
+      _lastHeartbeat = null;
       _saveTimer?.cancel();
       unawaited(_save(syncToCloud: true));
+    } else if (state == AppLifecycleState.resumed && _lastLocation != null) {
+      _lastHeartbeat = DateTime.now();
     }
+  }
+
+  void _accrue() {
+    final now = DateTime.now();
+    final last = _lastHeartbeat;
+    _lastHeartbeat = now;
+    if (last == null) return;
+
+    final seconds = now.difference(last).inSeconds.clamp(0, 120).toInt();
+    _cacheSeconds += seconds;
+    _cloudSeconds += seconds;
   }
 
   Future<void> _prepare() async {
@@ -135,6 +157,23 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   }
 
   Future<void> _save({required bool syncToCloud}) async {
+    final seconds = _cacheSeconds;
+    final cloudSeconds = syncToCloud ? _cloudSeconds : 0;
+    _cacheSeconds = 0;
+    if (syncToCloud) _cloudSeconds = 0;
+
+    if (seconds > 0 || cloudSeconds > 0) {
+      try {
+        await _reading.addSeconds(
+          bookId: _entry.id,
+          seconds: seconds,
+          cloudSeconds: cloudSeconds,
+        );
+      } catch (_) {
+        _cacheSeconds += seconds;
+        if (syncToCloud) _cloudSeconds += cloudSeconds;
+      }
+    }
     final location = _lastLocation;
     if (location == null) return;
 
@@ -267,6 +306,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                   }
                 },
                 onRelocated: (location) {
+                  _accrue();
                   _lastLocation = location;
                   _unsaved = true;
                   _unsynced = true;
@@ -278,6 +318,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                     () => _save(syncToCloud: false),
                   );
                 },
+                
                 onLoadError: (_) {
                   if (!mounted) return;
 
@@ -349,6 +390,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                           overflow: TextOverflow.ellipsis,
                                         ),
                                         onTap: () {
+                                          _lastHeartbeat = null;
                                           Navigator.of(context).pop();
                                           _epubController.display(
                                             cfi: chapter.href,
@@ -401,6 +443,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                     _progress.value = newValue;
                                   },
                                   onChangeEnd: (newValue) {
+                                    _lastHeartbeat = null;
                                     _scrubbing = false;
                                     _epubController.toProgressPercentage(
                                       newValue,

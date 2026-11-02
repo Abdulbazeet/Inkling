@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:inkling/common/app_theme.dart';
 import 'package:inkling/models/books.dart';
 import 'package:flutter/material.dart';
@@ -65,13 +66,14 @@ class BookRowWidget extends StatelessWidget {
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(10),
                     child: book.coverUrl != null && book.coverUrl!.isNotEmpty
-                        ? Image.network(
-                            book.coverUrl!,
+                        ? CachedNetworkImage(
+                            imageUrl: book.coverUrl!,
                             fit: BoxFit.fill,
                             alignment: Alignment.topCenter,
-                            errorBuilder: (context, error, stackTrace) {
-                              return _buildCoverPlaceholder(context);
-                            },
+                            placeholder: (context, url) =>
+                                _buildCoverPlaceholder(context),
+                            errorWidget: (context, url, error) =>
+                                _buildCoverPlaceholder(context),
                           )
                         : _buildCoverPlaceholder(context),
                   ),
