@@ -761,6 +761,41 @@ class BooksRepository {
 
     await _serialized(Helper.wipeLocal);
   }
+
+  Future<void> deleteBooks(Set<String> ids) async {
+    final user = FirebaseAuth.instance.currentUser;
+    final directory = await Helper.booksDirectory();
+
+    await _serialized(() async {
+      final library = await Helper.loadLibrary(user?.uid);
+
+      await _cacheRepository.save(
+        CacheKeys.library,
+        library
+            .copyWith(
+              books: library.books
+                  .where((book) => !ids.contains(book.id))
+                  .toList(),
+            )
+            .toJson(),
+      );
+    });
+
+    for (final id in ids) {
+      final file = File('${directory.path}/$id.epub');
+      if (await file.exists()) await file.delete();
+    }
+
+    if (user != null) {
+      final batch = FirebaseFirestore.instance.batch();
+
+      for (final id in ids) {
+        batch.delete(Helper.collection.doc('${user.uid}_$id'));
+      }
+
+      unawaited(batch.commit().catchError((_) {}));
+    }
+  }
 }
 
 final booksRepositoryProvider = Provider<BooksRepository>((ref) {

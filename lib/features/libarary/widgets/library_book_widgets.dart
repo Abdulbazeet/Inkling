@@ -1,25 +1,37 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:inkling/common/app_theme.dart';
 import 'package:inkling/models/user_library.dart';
 
 class LibraryBookWidgets extends StatefulWidget {
+  // final List<int> selectedIndex;
+  final bool isSelected;
   final UserLibrary? userLibrary;
-  const LibraryBookWidgets({super.key, this.userLibrary});
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+
+  LibraryBookWidgets({
+    super.key,
+    this.userLibrary,
+    this.isSelected = false,
+    this.onTap,
+    this.onLongPress,
+  });
 
   @override
   State<LibraryBookWidgets> createState() => _LibraryBookWidgetsState();
 }
 
 class _LibraryBookWidgetsState extends State<LibraryBookWidgets> {
+  // bool isLongClicked = true;
+  // bool isSelected = false;
   @override
   Widget build(BuildContext context) {
     return widget.userLibrary != null
         ? InkWell(
-            onTap: () {
-              // Handle tap on the book
-              context.push('/reader', extra: widget.userLibrary);
-            },
+            onTap: widget.onTap,
+            onLongPress: widget.onLongPress,
             child: Column(
               children: [
                 Expanded(
@@ -27,11 +39,20 @@ class _LibraryBookWidgetsState extends State<LibraryBookWidgets> {
                     children: [
                       ClipRRect(
                         child: widget.userLibrary!.book.coverUrl != null
-                            ? Image.network(
-                                widget.userLibrary!.book.coverUrl!,
-                                // height: 200,
-                                // width: 150,
+                            ? CachedNetworkImage(
+                                //  key: ValueKey(_retry),
+                                imageUrl: widget.userLibrary!.book.coverUrl!,
                                 fit: BoxFit.contain,
+                                placeholder: (context, url) =>
+                                    Container(color: Colors.grey.shade300),
+                                errorWidget: (context, url, error) => InkWell(
+                                  // onTap: () => setState(() => _retry++),
+                                  child: Container(
+                                    color: Colors.grey.shade300,
+                                    alignment: Alignment.center,
+                                    child: const Icon(Icons.refresh),
+                                  ),
+                                ),
                               )
                             : Container(
                                 height: 120,
@@ -76,6 +97,16 @@ class _LibraryBookWidgetsState extends State<LibraryBookWidgets> {
                           ),
                         ),
                       ),
+                      if (widget.isSelected == true)
+                        Positioned.fill(
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: Colors.black.withValues(alpha: .5),
+                            ),
+                            alignment: .center,
+                            child: Icon(Icons.check_circle),
+                          ),
+                        ),
                     ],
                   ),
                 ),

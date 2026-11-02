@@ -1,5 +1,14 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:go_router/go_router.dart';
 import 'package:inkling/common/app_theme.dart';
+import 'package:inkling/config/helper.dart';
+import 'package:inkling/config/service/cache_keys.dart';
 import 'package:inkling/config/service/library_notifier.dart';
+import 'package:inkling/config/widget/snack_bar.dart';
 import 'package:inkling/features/libarary/widgets/library_book_widgets.dart';
 import 'package:inkling/models/user_library.dart';
 import 'package:flutter/material.dart';
@@ -15,10 +24,14 @@ class LibraryScreen extends ConsumerStatefulWidget {
 class _LibraryScreenState extends ConsumerState<LibraryScreen> {
   List<String> types = ['All', 'Reading', 'Finished'];
   int index = 0;
+  // bool load = true;
 
-  @override
-  Widget build(BuildContext context) {
-    final libraryAsync = ref.watch(libraryProvider);
+  List<UserLibrary>? allBookss;
+  bool showsnackBar = false;
+
+  void showBooks() {
+    final libraryAsync = ref.read(libraryProvider);
+    if (!libraryAsync.hasValue) return;
 
     final allBooks = libraryAsync.value ?? <UserLibrary>[];
     final currentlyReadingBooks = allBooks
@@ -32,8 +45,31 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
       _ => finishedBooks,
     };
 
-    final isFirstLoad = libraryAsync.isLoading && !libraryAsync.hasValue;
+    // final isFirstLoad = libraryAsync.isLoading && !libraryAsync.hasValue;
+    setState(() {
+      allBookss = books;
+      // load = isFirstLoad;
+    });
+  }
 
+  @override
+  void initState() {
+    super.initState();
+    ref.listenManual(libraryProvider, fireImmediately: true, (previous, next) {
+      showBooks();
+    });
+  }
+
+  final Set<String> selectedIds = {};
+
+  void toggle(UserLibrary book) {
+    setState(() {
+      if (!selectedIds.remove(book.id)) selectedIds.add(book.id);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     return Scaffold(
       body: SafeArea(
         child: Stack(
@@ -54,9 +90,23 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                         children: [
                           Text('Library', style: context.text.displayMedium),
                           ElevatedButton.icon(
-                            onPressed: () {},
-                            label: Text("Add Book"),
-                            icon: Icon(Icons.add),
+                            onPressed: selectedIds.isEmpty
+                                ? () {}
+                                : () async {
+                                    await ref
+                                        .read(libraryProvider.notifier)
+                                        .removeBooks({...selectedIds});
+                                    setState(() {
+                                      selectedIds.clear();
+                                      showsnackBar = true;
+                                    });
+                                  },
+                            label: Text(
+                              selectedIds.isEmpty ? "Add Book" : "Delete",
+                            ),
+                            icon: selectedIds.isEmpty
+                                ? Icon(Icons.add)
+                                : Icon(Icons.delete),
                           ),
                         ],
                       ),
@@ -78,6 +128,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                                   onTap: () {
                                     setState(() {
                                       this.index = index;
+                                      showBooks();
                                     });
                                   },
                                   child: Container(
@@ -102,19 +153,24 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                       ),
                     ),
 
-                    if (isFirstLoad)
+                    if (allBookss == null)
                       const SliverToBoxAdapter(
                         child: Padding(
                           padding: EdgeInsets.only(top: 40),
                           child: Center(child: CircularProgressIndicator()),
                         ),
                       )
-                    else if (books.isEmpty)
+                    else if (allBookss!.isEmpty)
                       SliverToBoxAdapter(
                         child: Column(
                           mainAxisSize: .max,
                           mainAxisAlignment: .center,
-                          children: [LibraryBookWidgets()],
+                          children: [
+                            LibraryBookWidgets(
+                              isSelected: false,
+                              //  isLongClicked: false,
+                            ),
+                          ],
                         ),
                       )
                     else
@@ -126,10 +182,21 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                               crossAxisSpacing: 10,
                               childAspectRatio: .6,
                             ),
-                        itemCount: books.length,
+                        itemCount: allBookss!.length,
                         itemBuilder: (context, bookIndex) {
+                          final book = allBookss![bookIndex];
+
                           return LibraryBookWidgets(
-                            userLibrary: books[bookIndex],
+                            userLibrary: book,
+                            isSelected: selectedIds.contains(book.id),
+                            onTap: () {
+                              if (selectedIds.isEmpty) {
+                                context.push('/reader', extra: book);
+                              } else {
+                                toggle(book);
+                              }
+                            },
+                            onLongPress: () => toggle(book),
                           );
                         },
                       ),
@@ -137,6 +204,16 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                 ),
               ),
             ),
+            if (showsnackBar)
+              SnackBarWidget(
+                text: "Book deleted successfully",
+                backgroundColor: Colors.green,
+                onDismissed: () {
+                  setState(() {
+                    showsnackBar = false;
+                  });
+                },
+              ),
           ],
         ),
       ),

@@ -54,6 +54,14 @@ class LibraryNotifier extends AsyncNotifier<List<UserLibrary>> {
 
     state = AsyncData(next);
   }
+  Future<void> removeBooks(Set<String> ids) async {
+    await _repository.deleteBooks(ids);
+
+    state = AsyncData([
+      for (final book in state.value ?? <UserLibrary>[])
+        if (!ids.contains(book.id)) book,
+    ]);
+  }
 }
 
 final libraryProvider =
