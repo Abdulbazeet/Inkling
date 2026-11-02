@@ -46,6 +46,7 @@ abstract final class AppFontSizes {
 abstract final class AppType {
   static TextStyle _ui(
     double size,
+    
     FontWeight weight,
     Color color, {
     double? height,
