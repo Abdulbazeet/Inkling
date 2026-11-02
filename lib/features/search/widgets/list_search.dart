@@ -1,3 +1,4 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:inkling/common/app_theme.dart';
 import 'package:inkling/models/books.dart';
 import 'package:flutter/material.dart';
@@ -32,11 +33,23 @@ class _ListSearchState extends ConsumerState<ListSearch> {
                   child: Row(
                     children: [
                       book.coverUrl != null
-                          ? Image.network(
-                              book.coverUrl!,
+                          ? CachedNetworkImage(
+                              imageUrl: book.coverUrl!,
                               height: 120,
                               width: 80,
                               fit: BoxFit.cover,
+                              placeholder: (context, url) => Container(
+                                height: 120,
+                                width: 80,
+                                color: Colors.grey.shade300,
+                              ),
+                              errorWidget: (context, url, error) => Container(
+                                height: 120,
+                                width: 80,
+                                color: Colors.grey.shade300,
+                                alignment: Alignment.center,
+                                child: const Icon(Icons.menu_book_rounded),
+                              ),
                             )
                           : Container(
                               height: 120,

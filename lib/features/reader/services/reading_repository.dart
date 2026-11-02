@@ -103,6 +103,19 @@ class ReadingRepository {
         .where((day) => day.date == date)
         .fold<int>(0, (a, day) => a + day.seconds!.toInt());
   }
+  Future<Map<String, int>> secondsByDate() async {
+    final cached = await _cacheRepository.get(CacheKeys.readingDay);
+    if (cached == null) return {};
+
+    final totals = <String, int>{};
+
+    for (final item in jsonDecode(cached) as List) {
+      final day = ReadingDay.fromMap(Map<String, dynamic>.from(item as Map));
+      totals[day.date] = (totals[day.date] ?? 0) + (day.seconds ?? 0);
+    }
+
+    return totals;
+  }
   Future<void> syncReadingDays() async {
   final user = FirebaseAuth.instance.currentUser;
   if (user == null) return;
