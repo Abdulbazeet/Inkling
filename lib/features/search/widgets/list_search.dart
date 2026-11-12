@@ -16,7 +16,7 @@ class ListSearch extends ConsumerStatefulWidget {
 class _ListSearchState extends ConsumerState<ListSearch> {
   @override
   Widget build(BuildContext context) {
-    return widget.books != null && widget.books != []
+    return widget.books != []
         ? ListView.separated(
             physics: const NeverScrollableScrollPhysics(),
             shrinkWrap: true,
