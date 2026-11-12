@@ -10,16 +10,13 @@ class LibraryNotifier extends AsyncNotifier<List<UserLibrary>> {
   @override
   Future<List<UserLibrary>> build() => _repository.getLibrary();
 
-
   Future<void> refresh() async {
     try {
-      final books = await _repository.getLibrary();
-      state = AsyncData(books);
-    } catch (_) {
-    }
+      await _repository.syncLibrary();
+      state = AsyncData(await _repository.getLibrary());
+    } catch (_) {}
   }
 
- 
   Future<UserLibrary> updateProgress({
     required String id,
     required double progress,
@@ -54,6 +51,7 @@ class LibraryNotifier extends AsyncNotifier<List<UserLibrary>> {
 
     state = AsyncData(next);
   }
+
   Future<void> removeBooks(Set<String> ids) async {
     await _repository.deleteBooks(ids);
 

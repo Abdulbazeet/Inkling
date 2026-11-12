@@ -25,7 +25,8 @@ class HomeScreen extends ConsumerStatefulWidget {
   ConsumerState<ConsumerStatefulWidget> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends ConsumerState<HomeScreen> {
+class _HomeScreenState extends ConsumerState<HomeScreen>
+    with WidgetsBindingObserver {
   bool reached = false;
   UserPreference? prefs;
   static const double _barHeight = 64;
@@ -123,9 +124,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           : 0;
     });
     _loadBooks();
+    ref.read(libraryProvider.notifier).refresh();
+    WidgetsBinding.instance.addObserver(this);
     ref.listenManual(libraryProvider, (previous, next) => _checkGoal());
-    _checkGoal();
-
+   ref
+        .read(readingRepositoryProvider)
+        .syncReadingDays()
+        .then((_) => _checkGoal())
+        .catchError((e) {
+          debugPrint('syncReadingDays failed: $e');
+        });
     // ref.listenManual(libraryProvider, (previous, next) => _checkGoal());
     // _checkGoal();
   }
@@ -134,6 +142,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   void dispose() {
     _scroll.dispose();
     _offset.dispose();
+    WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
@@ -151,6 +160,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         const Text("See all"),
       ],
     );
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) async {
+    if (state != AppLifecycleState.resumed) return;
+    try {
+      await ref.read(readingRepositoryProvider).syncReadingDays();
+    } catch (_) {}
+    await ref.read(libraryProvider.notifier).refresh();
+    if (!mounted) return;
+    ref.invalidate(streaksProvider);
+    _checkGoal();
   }
 
   @override
