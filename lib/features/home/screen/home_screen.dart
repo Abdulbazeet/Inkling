@@ -30,8 +30,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     with WidgetsBindingObserver {
   bool reached = false;
   static const double _barHeight = 64;
-  static const double _heroFactor = 0.30;
-  static const double _sheetFactor = 0.27;
+  static const double _heroFactor = 0.43;
+  static const double _sheetFactor = 0.40;
 
   final ScrollController _scroll = ScrollController();
   final ValueNotifier<double> _offset = ValueNotifier<double>(0);
@@ -245,6 +245,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   child: ValueListenableBuilder<double>(
                     valueListenable: _offset,
                     builder: (context, offset, _) {
+                      final hour = DateTime.now().hour;
+                      final greeting = hour < 12
+                          ? 'Good morning'
+                          : hour < 17
+                          ? 'Good afternoon'
+                          : 'Good evening';
+                      final streak =
+                          ref.watch(streaksProvider).value?.displayStreak ?? 0;
                       final t = (offset / collapseDistance)
                           .clamp(0.0, 1.0)
                           .toDouble();
@@ -301,19 +309,78 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                 ),
                               ),
                             ),
+                            const SizedBox(width: 12),
                             Expanded(
-                              child: Opacity(
-                                opacity: t,
-                                child: Center(
-                                  child: Text(
-                                    "$minutes / $goal min",
-                                    style: AppType.headline(
-                                      context.colors.textPrimary,
+                              child: Stack(
+                                alignment: Alignment.centerLeft,
+                                children: [
+                                  Opacity(
+                                    opacity: 1 - t,
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          greeting.toUpperCase(),
+                                          style: context.text.labelSmall
+                                              ?.copyWith(
+                                                color: context
+                                                    .colors
+                                                    .textPrimary
+                                                    .withValues(alpha: .8),
+                                                letterSpacing: 1,
+                                              ),
+                                        ),
+                                        Text(
+                                          'Your Library',
+                                          style: context.text.bodyMedium
+                                              ?.copyWith(
+                                                color:
+                                                    context.colors.textPrimary,
+                                                fontWeight: FontWeight.w800,
+                                              ),
+                                        ),
+                                      ],
                                     ),
+                                  ),
+                                  Opacity(
+                                    opacity: t,
+                                    child: Center(
+                                      child: Text(
+                                        "$minutes / $goal min",
+                                        style: AppType.headline(
+                                          context.colors.textPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Opacity(
+                              opacity: 1 - t,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: context.colors.textPrimary.withValues(
+                                    alpha: .15,
+                                  ),
+                                  borderRadius: BorderRadius.circular(20),
+                                ),
+                                child: Text(
+                                  '🔥 $streak ${streak == 1 ? 'Day' : 'Days'}',
+                                  style: context.text.labelMedium?.copyWith(
+                                    color: context.colors.textPrimary,
+                                    fontWeight: FontWeight.w800,
                                   ),
                                 ),
                               ),
                             ),
+                            const SizedBox(width: 10),
                             GestureDetector(
                               onTap: () {},
                               child: Container(

@@ -39,13 +39,25 @@ class StreakWidget extends ConsumerWidget {
     final contentHeight = sheetTop - barHeight - 24;
     final ringSize = contentHeight.clamp(70.0, 104.0).toDouble();
     final light = context.colors.textPrimary;
+    final weekDone = List.generate(
+      7,
+      (i) =>
+          (daySeconds[DateTime(
+                weekStart.year,
+                weekStart.month,
+                weekStart.day + i,
+              ).toIso8601String().substring(0, 10)] ??
+              0) >=
+          goal * 60,
+    );
+    final doneCount = weekDone.where((d) => d).length;
 
     return ValueListenableBuilder<double>(
       valueListenable: offset,
       builder: (context, offsetValue, _) {
         final t = (offsetValue / collapseDistance).clamp(0.0, 1.0).toDouble();
 
-        return Container(
+  return Container(
           width: double.infinity,
           padding: EdgeInsets.fromLTRB(20, barHeight, 20, 0),
           decoration: BoxDecoration(
@@ -64,177 +76,176 @@ class StreakWidget extends ConsumerWidget {
               offset: Offset(0, -offsetValue * 0.35),
               child: SizedBox(
                 height: contentHeight,
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.only(top: 12),
-                    physics: const NeverScrollableScrollPhysics(),
-                    child: Row(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.only(top: 4),
+                  physics: const NeverScrollableScrollPhysics(),
+                  child: Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: light.withValues(alpha: .12),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: light.withValues(alpha: .2)),
+                    ),
+                    child: Column(
                       children: [
-                        SizedBox(
-                          height: ringSize,
-                          width: ringSize,
-                          child: Stack(
-                            alignment: Alignment.center,
-                            children: [
-                              SizedBox.expand(
-                                child: TweenAnimationBuilder<double>(
-                                  tween: Tween<double>(
-                                    begin: 0,
-                                    end: (minutes / goal)
-                                        .clamp(0.0, 1.0)
-                                        .toDouble(),
-                                  ),
-                                  duration: const Duration(milliseconds: 700),
-                                  curve: Curves.easeOutCubic,
-                                  builder: (context, value, _) {
-                                    return CircularProgressIndicator(
-                                      value: value,
-                                      strokeWidth: 10,
-                                      strokeCap: StrokeCap.round,
-                                      color: light,
-                                      backgroundColor: light.withValues(
-                                        alpha: .25,
+                        Row(
+                          children: [
+                            SizedBox(
+                              height: 64,
+                              width: 64,
+                              child: Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  SizedBox.expand(
+                                    child: TweenAnimationBuilder<double>(
+                                      tween: Tween<double>(
+                                        begin: 0,
+                                        end: (minutes / goal)
+                                            .clamp(0.0, 1.0)
+                                            .toDouble(),
                                       ),
-                                    );
-                                  },
-                                ),
-                              ),
-                              reached
-                                  ? Icon(
-                                      Icons.check_rounded,
-                                      size: ringSize * 0.44,
-                                      color: light,
-                                    )
-                                  : Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          '$minutes',
-                                          style: AppType.headline(light)
-                                              .copyWith(
-                                                fontWeight: FontWeight.w800,
-                                              ),
-                                        ),
-                                        Text(
-                                          '/ $goal min',
-                                          style: context.text.bodySmall
-                                              ?.copyWith(
-                                                color: light.withValues(
-                                                  alpha: .9,
-                                                ),
-                                                fontWeight: FontWeight.w700,
-                                              ),
-                                        ),
-                                      ],
+                                      duration: const Duration(
+                                        milliseconds: 700,
+                                      ),
+                                      curve: Curves.easeOutCubic,
+                                      builder: (context, value, _) {
+                                        return CircularProgressIndicator(
+                                          value: value,
+                                          strokeWidth: 6,
+                                          strokeCap: StrokeCap.round,
+                                          color: light,
+                                          backgroundColor: light.withValues(
+                                            alpha: .25,
+                                          ),
+                                        );
+                                      },
                                     ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 18),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.center,
-                            children: [
-                              Text(
-                                "TODAY'S READING",
-                                style: context.text.labelSmall?.copyWith(
-                                  color: light.withValues(alpha: .85),
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 1.2,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                reached
-                                    ? 'Goal reached!'
-                                    : '${goal - minutes} min to go',
-                                style: AppType.subhead(light).copyWith(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: List.generate(7, (i) {
-                                    final day = DateTime(
-                                      weekStart.year,
-                                      weekStart.month,
-                                      weekStart.day + i,
-                                    );
-                                    final done =
-                                        (daySeconds[day
-                                                .toIso8601String()
-                                                .substring(0, 10)] ??
-                                            0) >=
-                                        goal * 60;
-                                    return Container(
-                                      height: 28,
-                                      width: 28,
-                                      margin: const EdgeInsets.symmetric(
-                                        horizontal: 3,
-                                      ),
-                                      alignment: Alignment.center,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: done
-                                            ? light
-                                            : light.withValues(alpha: .15),
-                                        border: day == todayDate
-                                            ? Border.all(color: light, width: 2)
-                                            : null,
-                                      ),
-                                      child: done
-                                          ? Icon(
-                                              Icons.check_rounded,
-                                              size: 17,
-                                              color: context.colors.accent,
-                                            )
-                                          : Text(
-                                              'MTWTFSS'[i],
-                                              style: context.text.labelSmall
-                                                  ?.copyWith(
-                                                    color: light.withValues(
-                                                      alpha:
-                                                          day.isAfter(todayDate)
-                                                          ? .5
-                                                          : .95,
-                                                    ),
+                                  ),
+                                  reached
+                                      ? Icon(Icons.check_rounded, color: light)
+                                      : Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              '$minutes',
+                                              style: AppType.headline(light)
+                                                  .copyWith(
                                                     fontWeight: FontWeight.w800,
                                                   ),
                                             ),
-                                    );
-                                  }),
-                                ),
+                                            Text(
+                                              '/ $goal M',
+                                              style: context.text.labelSmall
+                                                  ?.copyWith(
+                                                    color: light.withValues(
+                                                      alpha: .85,
+                                                    ),
+                                                  ),
+                                            ),
+                                          ],
+                                        ),
+                                ],
                               ),
-                              const SizedBox(height: 12),
-                              FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 7,
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    "TODAY'S READING",
+                                    style: context.text.labelSmall?.copyWith(
+                                      color: light.withValues(alpha: .85),
+                                      fontWeight: FontWeight.w800,
+                                      letterSpacing: 1.2,
+                                    ),
                                   ),
-                                  decoration: BoxDecoration(
-                                    color: light.withValues(alpha: .2),
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  child: Text(
-                                    streak == 0
-                                        ? 'Read today to start a streak'
-                                        : '🔥 $streak-day streak',
-                                    style: context.text.bodySmall?.copyWith(
-                                      color: light,
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    reached
+                                        ? 'Goal reached!'
+                                        : '${goal - minutes} mins to go',
+                                    style: AppType.subhead(light).copyWith(
+                                      fontSize: 20,
                                       fontWeight: FontWeight.w800,
                                     ),
                                   ),
-                                ),
+                                  Text(
+                                    reached
+                                        ? 'Great job, your streak is safe.'
+                                        : 'Read ${goal - minutes} more min to hit your daily goal.',
+                                    style: context.text.bodySmall?.copyWith(
+                                      color: light.withValues(alpha: .8),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        Divider(height: 1, color: light.withValues(alpha: .2)),
+                        const SizedBox(height: 10),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Weekly streak',
+                              style: context.text.labelSmall?.copyWith(
+                                color: light.withValues(alpha: .85),
+                              ),
+                            ),
+                            Text(
+                              '$doneCount / 7 days',
+                              style: context.text.labelSmall?.copyWith(
+                                color: light,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: List.generate(7, (i) {
+                            final day = DateTime(
+                              weekStart.year,
+                              weekStart.month,
+                              weekStart.day + i,
+                            );
+                            return Column(
+                              children: [
+                                Text(
+                                  'MTWTFSS'[i],
+                                  style: context.text.labelSmall?.copyWith(
+                                    color: light.withValues(alpha: .7),
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Container(
+                                  height: 28,
+                                  width: 28,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: weekDone[i]
+                                        ? light
+                                        : light.withValues(alpha: .15),
+                                    border: day == todayDate
+                                        ? Border.all(color: light, width: 2)
+                                        : null,
+                                  ),
+                                  child: weekDone[i]
+                                      ? Icon(
+                                          Icons.check_rounded,
+                                          size: 17,
+                                          color: context.colors.accent,
+                                        )
+                                      : null,
+                                ),
+                              ],
+                            );
+                          }),
                         ),
                       ],
                     ),
