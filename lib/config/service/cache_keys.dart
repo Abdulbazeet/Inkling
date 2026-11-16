@@ -10,4 +10,5 @@ class CacheKeys {
   /// Holds one Library (see models/user_library.dart) as JSON.
   static const String library = 'user-library';
   static const String streakStats = 'streak_stats';
+  static const readerFontSize = 'reader_font_size';
 }

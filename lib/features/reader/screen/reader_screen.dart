@@ -5,6 +5,8 @@ import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:inkling/common/app_theme.dart';
 import 'package:inkling/config/service/books_notifier.dart';
+import 'package:inkling/config/service/cache_keys.dart';
+import 'package:inkling/config/service/cache_repository.dart';
 import 'package:inkling/config/service/download_notifier.dart';
 import 'package:inkling/config/service/library_notifier.dart';
 import 'package:inkling/features/reader/services/reading_repository.dart';
@@ -24,6 +26,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   late final BooksNotifier _notifier;
   late final LibraryNotifier _library;
   late final ValueNotifier<double> _progress;
+  double _fontSize = 19;
   late UserLibrary _entry;
   late final ReadingRepository _reading;
   DateTime? _lastHeartbeat;
@@ -32,9 +35,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
 
   final EpubController _epubController = EpubController();
 
-  final EpubDisplaySettings _displaySettings = EpubDisplaySettings(
+  late final EpubDisplaySettings _displaySettings = EpubDisplaySettings(
     flow: EpubFlow.paginated,
     snap: true,
+    fontSize: _fontSize.toInt(),
   );
 
   late final EpubContextMenu _contextMenu = EpubContextMenu(
@@ -121,6 +125,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
 
   Future<void> _prepare() async {
     try {
+      final savedSize = await ref
+          .read(cacheRepositoryProvider)
+          .get(CacheKeys.readerFontSize);
+      _fontSize = double.tryParse(savedSize ?? '') ?? 19;
       var file = await _notifier.getLocalFile(_entry.id);
 
       if (file == null) {
@@ -318,7 +326,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                     () => _save(syncToCloud: false),
                   );
                 },
-                
+
                 onLoadError: (_) {
                   if (!mounted) return;
 
@@ -340,6 +348,56 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                 backgroundColor: context.colors.bg,
                 foregroundColor: context.colors.textPrimary,
                 actions: [
+                  IconButton(
+                    icon: const Icon(Icons.text_fields_rounded),
+                    onPressed: () {
+                      showModalBottomSheet(
+                        context: context,
+                        builder: (sheetContext) => StatefulBuilder(
+                          builder: (context, setSheetState) => Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+                            child: Column(
+                              mainAxisSize: .min,
+                              children: [
+                                Row(
+                                  children: [
+                                    Text('A', style: context.text.bodySmall),
+                                    Expanded(
+                                      child: Slider(
+                                        min: 14,
+                                        max: 28,
+                                        divisions: 14,
+                                        value: _fontSize,
+                                        label: _fontSize.round().toString(),
+                                        onChanged: (value) => setSheetState(
+                                          () => _fontSize = value,
+                                        ),
+                                        onChangeEnd: (value) {
+                                          _epubController.setFontSize(
+                                            fontSize: value,
+                                          );
+                                          ref
+                                              .read(cacheRepositoryProvider)
+                                              .save(
+                                                CacheKeys.readerFontSize,
+                                                value.toString(),
+                                              );
+                                        },
+                                      ),
+                                    ),
+                                    Text(
+                                      'A',
+                                      style: context.text.headlineSmall,
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
                   IconButton(
                     icon: const Icon(Icons.list_rounded),
                     onPressed: () {
