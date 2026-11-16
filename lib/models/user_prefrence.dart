@@ -1,4 +1,3 @@
-
 // ignore_for_file: non_constant_identifier_names
 
 import 'dart:convert';
@@ -15,10 +14,12 @@ class UserPreference {
   final DateTime? created_at;
   final DateTime? updated_at;
   final List<String> genre;
+  final bool? isSpoilerGuard;
 
   const UserPreference({
     this.user_id,
     this.daily_goal,
+    this.isSpoilerGuard = true,
     this.daily_reminder = true,
     this.reminder_time,
     this.is_premium = false,
@@ -39,6 +40,7 @@ class UserPreference {
       'created_at': created_at?.millisecondsSinceEpoch,
       'updated_at': updated_at?.millisecondsSinceEpoch,
       'genre': genre,
+      'isSpoilerGuard': isSpoilerGuard,
     };
   }
 
@@ -46,6 +48,7 @@ class UserPreference {
     return UserPreference(
       user_id: map['user_id'] as String?,
       daily_goal: map['daily_goal']?.toString(),
+      isSpoilerGuard: map['isSpoilerGuard'] as bool?,
 
       daily_reminder: map['daily_reminder'] as bool? ?? true,
 
@@ -59,9 +62,7 @@ class UserPreference {
 
       updated_at: _parseDateTime(map['updated_at']),
 
-      genre: map['genre'] != null
-          ? List<String>.from(map['genre'])
-          : const [],
+      genre: map['genre'] != null ? List<String>.from(map['genre']) : const [],
     );
   }
 
@@ -85,9 +86,7 @@ class UserPreference {
       final milliseconds = int.tryParse(value);
 
       if (milliseconds != null) {
-        return DateTime.fromMillisecondsSinceEpoch(
-          milliseconds,
-        );
+        return DateTime.fromMillisecondsSinceEpoch(milliseconds);
       }
 
       // Otherwise, try parsing a standard date string.
@@ -100,9 +99,7 @@ class UserPreference {
   String toJson() => json.encode(toMap());
 
   factory UserPreference.fromJson(String source) {
-    return UserPreference.fromMap(
-      json.decode(source) as Map<String, dynamic>,
-    );
+    return UserPreference.fromMap(json.decode(source) as Map<String, dynamic>);
   }
 
   UserPreference copyWith({
@@ -110,6 +107,7 @@ class UserPreference {
     String? daily_goal,
     bool? daily_reminder,
     DateTime? reminder_time,
+    bool? isSpoilerGuard,
     bool? is_premium,
     String? premium_type,
     DateTime? created_at,
@@ -119,6 +117,7 @@ class UserPreference {
     bool clearPremiumType = false,
   }) {
     return UserPreference(
+      isSpoilerGuard: isSpoilerGuard ?? this.isSpoilerGuard,
       user_id: user_id ?? this.user_id,
       daily_goal: daily_goal ?? this.daily_goal,
       daily_reminder: daily_reminder ?? this.daily_reminder,
@@ -126,9 +125,7 @@ class UserPreference {
           ? null
           : reminder_time ?? this.reminder_time,
       is_premium: is_premium ?? this.is_premium,
-      premium_type: clearPremiumType
-          ? null
-          : premium_type ?? this.premium_type,
+      premium_type: clearPremiumType ? null : premium_type ?? this.premium_type,
       created_at: created_at ?? this.created_at,
       updated_at: updated_at ?? this.updated_at,
       genre: genre ?? this.genre,

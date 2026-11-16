@@ -4,6 +4,7 @@ import 'package:inkling/config/service/cache_keys.dart';
 import 'package:inkling/config/service/cache_repository.dart';
 import 'package:inkling/config/service/library_notifier.dart';
 import 'package:inkling/config/service/streaks_notifier.dart';
+import 'package:inkling/config/service/user_preference_notifier.dart';
 import 'package:inkling/features/home/widgets/book_row_loading.dart';
 import 'package:inkling/features/home/widgets/book_row_widget.dart';
 import 'package:inkling/features/home/widgets/continue_reading_widget.dart'
@@ -28,7 +29,6 @@ class HomeScreen extends ConsumerStatefulWidget {
 class _HomeScreenState extends ConsumerState<HomeScreen>
     with WidgetsBindingObserver {
   bool reached = false;
-  UserPreference? prefs;
   static const double _barHeight = 64;
   static const double _heroFactor = 0.30;
   static const double _sheetFactor = 0.27;
@@ -37,7 +37,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   final ValueNotifier<double> _offset = ValueNotifier<double>(0);
 
   late final Future<String> _initialFuture = character();
-  late final Future<String> _goalFuture = dailyGoal();
 
   Future<String> character() async {
     final cache = ref.read(cacheRepositoryProvider);
@@ -53,18 +52,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     return email[0].toUpperCase();
   }
 
-  Future<String> dailyGoal() async {
-    final cache = ref.read(cacheRepositoryProvider);
-    final prefs = await cache.get(CacheKeys.userPreference);
-
-    if (prefs == null) return "/ 20 min";
-
-    final preference = UserPreference.fromJson(prefs);
-    setState(() {
-      this.prefs = preference;
-    });
-    return "/ ${preference.daily_goal} min";
-  }
+  int get goal =>
+      (int.tryParse(ref.read(userPreferenceProvider).value?.daily_goal ?? '') ??
+              20)
+          .clamp(1, 1440)
+          .toInt();
 
   List<Book>? trendingBooks;
   List<Book>? popularBooks;
@@ -96,11 +88,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   Map<String, int> daySeconds = {};
 
   Future<void> _checkGoal() async {
-    await _goalFuture;
+    await ref.read(userPreferenceProvider.future);
     final days = await ref.read(readingRepositoryProvider).secondsByDate();
-    final goal = (int.tryParse(prefs?.daily_goal ?? '') ?? 20)
-        .clamp(1, 1440)
-        .toInt();
     final todayMinutes =
         (days[DateTime.now().toIso8601String().substring(0, 10)] ?? 0) ~/ 60;
 
@@ -127,7 +116,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     ref.read(libraryProvider.notifier).refresh();
     WidgetsBinding.instance.addObserver(this);
     ref.listenManual(libraryProvider, (previous, next) => _checkGoal());
-   ref
+    ref.listenManual(userPreferenceProvider, (previous, next) => _checkGoal());
+    ref
         .read(readingRepositoryProvider)
         .syncReadingDays()
         .then((_) => _checkGoal())
@@ -176,6 +166,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(userPreferenceProvider);
     return Scaffold(
       body: SafeArea(
         child: LayoutBuilder(
@@ -199,9 +190,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     sheetTop: sheetTop,
                     barHeight: _barHeight,
                     collapseDistance: collapseDistance,
-                    goal: (int.tryParse(prefs?.daily_goal ?? '') ?? 20)
-                        .clamp(1, 1440)
-                        .toInt(),
+                    goal: goal,
                     minutes: minutes,
                     reached: reached,
                     daySeconds: daySeconds,
@@ -316,16 +305,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                               child: Opacity(
                                 opacity: t,
                                 child: Center(
-                                  child: FutureBuilder<String>(
-                                    future: _goalFuture,
-                                    builder: (context, snapshot) {
-                                      return Text(
-                                        "$minutes ${snapshot.data ?? ''}",
-                                        style: AppType.headline(
-                                          context.colors.textPrimary,
-                                        ),
-                                      );
-                                    },
+                                  child: Text(
+                                    "$minutes / $goal min",
+                                    style: AppType.headline(
+                                      context.colors.textPrimary,
+                                    ),
                                   ),
                                 ),
                               ),
