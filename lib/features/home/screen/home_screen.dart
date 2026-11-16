@@ -30,8 +30,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     with WidgetsBindingObserver {
   bool reached = false;
   static const double _barHeight = 64;
-  static const double _heroFactor = 0.43;
-  static const double _sheetFactor = 0.40;
+  static const double _sheetTop = 304;
 
   final ScrollController _scroll = ScrollController();
   final ValueNotifier<double> _offset = ValueNotifier<double>(0);
@@ -171,9 +170,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final h = constraints.maxHeight;
-            final heroHeight = h * _heroFactor;
-            final sheetTop = h * _sheetFactor;
+            final sheetTop = _sheetTop;
+            final heroHeight = sheetTop + 40;
             final collapseDistance = (sheetTop - _barHeight)
                 .clamp(1.0, double.infinity)
                 .toDouble();
