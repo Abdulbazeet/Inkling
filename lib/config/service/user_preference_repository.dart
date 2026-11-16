@@ -1,4 +1,8 @@
 // ignore_for_file: public_member_api_docs, sort_constructors_first
+import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:inkling/config/service/cache_keys.dart';
 import 'package:inkling/config/service/cache_repository.dart';
@@ -32,6 +36,59 @@ class UserPreferenceRepository {
   Future<void> savePreference(UserPreference prefs) async {
     final cache = ref.read(cacheRepositoryProvider);
     await cache.save(CacheKeys.userPreference, prefs.toJson());
+
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    unawaited(
+      FirebaseFirestore.instance
+          .collection('user_preferences')
+          .doc(user.uid)
+          .set({...prefs.toMap(), 'user_id': user.uid})
+          .catchError((_) {}),
+    );
+  }
+
+  Future<UserPreference?> syncPreference() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return null;
+
+    final doc = FirebaseFirestore.instance
+        .collection('user_preferences')
+        .doc(user.uid);
+
+    try {
+      final snapshot = await doc.get();
+      final local = await getPreference();
+
+      if (!snapshot.exists) {
+        unawaited(
+          doc.set({...local.toMap(), 'user_id': user.uid}).catchError((_) {}),
+        );
+        return null;
+      }
+
+      final remote = UserPreference.fromMap(snapshot.data()!);
+      final localTime = local.updated_at;
+      final remoteTime = remote.updated_at;
+
+      if (remoteTime != null &&
+          (localTime == null || remoteTime.isAfter(localTime))) {
+        final cache = ref.read(cacheRepositoryProvider);
+        await cache.save(CacheKeys.userPreference, remote.toJson());
+        return remote;
+      }
+
+      if (localTime != null &&
+          (remoteTime == null || localTime.isAfter(remoteTime))) {
+        unawaited(
+          doc.set({...local.toMap(), 'user_id': user.uid}).catchError((_) {}),
+        );
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
   }
 }
 
