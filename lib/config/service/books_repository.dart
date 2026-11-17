@@ -3,10 +3,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:archive/archive_io.dart';
+import 'package:flutter/material.dart';
 import 'package:inkling/config/app_secret.dart';
 import 'package:inkling/config/helper.dart';
 import 'package:inkling/config/service/cache_keys.dart';
 import 'package:inkling/config/service/cache_repository.dart';
+import 'package:inkling/config/service/gutenberg_catalog.dart';
 import 'package:inkling/models/books.dart';
 import 'package:inkling/models/user_library.dart';
 import 'package:cloud_firestore/cloud_firestore.dart' hide Source;
@@ -329,35 +331,40 @@ class BooksRepository {
   }
 
   Future<String?> _findGutenbergEpub(String title, List<String> authors) async {
-    final dio = Dio(BaseOptions(connectTimeout: const Duration(seconds: 15)));
+    try {
+      final fromCatalog = await GutenbergCatalog().find(
+        title: title,
+        authors: authors,
+      );
+      if (fromCatalog != null) return fromCatalog;
+    } catch (e) {
+      debugPrint('GUTENBERG LOOKUP ERROR: $e');
+    }
+    try {
+      final dio = Dio(BaseOptions(connectTimeout: const Duration(seconds: 8)));
 
-    final requestedSurnames = authors
-        .map(Helper.surname)
-        .where((surname) => surname.isNotEmpty)
-        .toList();
+      final requestedSurnames = authors
+          .map(Helper.surname)
+          .where((surname) => surname.isNotEmpty)
+          .toList();
 
-    final searchTitle = Helper.mainTitle(title).trim();
-
-    String? nextUrl = gutendexUrl;
-    Map<String, dynamic>? query = {'search': searchTitle};
-
-    for (var page = 0; page < 3 && nextUrl != null; page++) {
       final response = await dio.get(
-        nextUrl,
-        queryParameters: query,
-        options: Options(receiveTimeout: const Duration(seconds: 30)),
+        gutendexUrl,
+        queryParameters: {'search': Helper.mainTitle(title).trim()},
+        options: Options(receiveTimeout: const Duration(seconds: 8)),
       );
 
-      query = null;
-
-      final data = Map<String, dynamic>.from(response.data as Map);
-      final results = data['results'] as List<dynamic>? ?? [];
+      final results =
+          Map<String, dynamic>.from(response.data as Map)['results']
+              as List<dynamic>? ??
+          [];
 
       for (final item in results) {
         final candidate = Map<String, dynamic>.from(item as Map);
-        final candidateTitle = candidate['title'] as String? ?? '';
 
-        if (!Helper.titlesMatch(title, candidateTitle)) continue;
+        if (!Helper.titlesMatch(title, candidate['title'] as String? ?? '')) {
+          continue;
+        }
 
         final candidateSurnames = (candidate['authors'] as List<dynamic>? ?? [])
             .map((author) {
@@ -385,14 +392,11 @@ class BooksRepository {
 
         final epubUrl = formats['application/epub+zip'];
 
-        if (epubUrl is String && epubUrl.isNotEmpty) {
-          return epubUrl;
-        }
+        if (epubUrl is String && epubUrl.isNotEmpty) return epubUrl;
       }
-
-      nextUrl = data['next'] as String?;
+    } catch (e) {
+      debugPrint('GUTENBERG LOOKUP ERROR: $e');
     }
-
     return null;
   }
 
@@ -593,6 +597,11 @@ class BooksRepository {
 
       if (!await temporary.exists() || await temporary.length() == 0) {
         throw Exception('The downloaded EPUB file is empty.');
+      }
+      final header = await temporary.openRead(0, 4).first;
+
+      if (header.length < 4 || header[0] != 0x50 || header[1] != 0x4B) {
+        throw Exception('The downloaded file is not a valid EPUB.');
       }
 
       if (await destination.exists()) {

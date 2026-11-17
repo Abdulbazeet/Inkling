@@ -422,43 +422,48 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                             ]);
                           }
 
-                          return ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxHeight:
-                                  MediaQuery.sizeOf(context).height * 0.7,
-                            ),
-                            child: flat.isEmpty
-                                ? const Center(
-                                    child: Padding(
-                                      padding: EdgeInsets.all(24),
-                                      child: Text('No chapters available'),
-                                    ),
-                                  )
-                                : ListView.builder(
-                                    itemCount: flat.length,
-                                    itemBuilder: (context, index) {
-                                      final (chapter, depth) = flat[index];
-
-                                      return ListTile(
-                                        contentPadding: EdgeInsets.only(
-                                          left: 16.0 + depth * 16,
-                                          right: 16,
+                          return Column(
+                            mainAxisSize: .min,
+                            children: [
+                              ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxHeight:
+                                      MediaQuery.sizeOf(context).height * 0.7,
+                                ),
+                                child: flat.isEmpty
+                                    ? const Center(
+                                        child: Padding(
+                                          padding: EdgeInsets.all(24),
+                                          child: Text('No chapters available'),
                                         ),
-                                        title: Text(
-                                          chapter.title.trim(),
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                        onTap: () {
-                                          _lastHeartbeat = null;
-                                          Navigator.of(context).pop();
-                                          _epubController.display(
-                                            cfi: chapter.href,
+                                      )
+                                    : ListView.builder(
+                                        itemCount: flat.length,
+                                        itemBuilder: (context, index) {
+                                          final (chapter, depth) = flat[index];
+                              
+                                          return ListTile(
+                                            contentPadding: EdgeInsets.only(
+                                              left: 16.0 + depth * 16,
+                                              right: 16,
+                                            ),
+                                            title: Text(
+                                              chapter.title.trim(),
+                                              maxLines: 2,
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                            onTap: () {
+                                              _lastHeartbeat = null;
+                                              Navigator.of(context).pop();
+                                              _epubController.display(
+                                                cfi: chapter.href,
+                                              );
+                                            },
                                           );
                                         },
-                                      );
-                                    },
-                                  ),
+                                      ),
+                              ),
+                            ],
                           );
                         },
                       );

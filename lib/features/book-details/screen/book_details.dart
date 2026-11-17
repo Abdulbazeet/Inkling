@@ -4,6 +4,7 @@ import 'package:inkling/config/service/books_notifier.dart';
 import 'package:inkling/config/service/books_repository.dart';
 import 'package:inkling/config/service/download_notifier.dart';
 import 'package:inkling/config/service/library_notifier.dart';
+import 'package:inkling/config/widget/snack_bar.dart';
 import 'package:inkling/features/book-details/widgets/download_widget.dart';
 import 'package:inkling/models/books.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -43,16 +44,32 @@ class _BookDetailsState extends ConsumerState<BookDetails> {
       libraryStatus = status;
     });
   }
+    bool showSnackBar = false;
+      String text = '';
+
+
 
   Future<void> downloadBook() async {
-    var record = await ref
-        .read(bookNotifierProvider.notifier)
-        .downloadBook(book: widget.book, downloadUrl: hasDownloadedLink!);
-    ref.read(libraryProvider.notifier).upsert(record);
-    setState(() {
-      libraryStatus = LibraryStatus.onDevice;
-      checkLibraryStatus();
-    });
+    try {
+      var record = await ref
+          .read(bookNotifierProvider.notifier)
+          .downloadBook(book: widget.book, downloadUrl: hasDownloadedLink!);
+      ref.read(libraryProvider.notifier).upsert(record);
+      setState(() {
+        libraryStatus = LibraryStatus.onDevice;
+        checkLibraryStatus();
+      });
+    } catch (e) {
+      debugPrint('DOWNLOAD ERROR: $e');
+      if (!mounted) return;
+      setState(() {
+        showSnackBar = true;
+        text = 'Download failed. Please try again.';
+      });
+      // ScaffoldMessenger.of(context).showSnackBar(
+      //   const SnackBar(content: Text('Download failed. Please try again.')),
+      // );
+    }
   }
 
   Future<void> check() async {}
@@ -141,7 +158,24 @@ class _BookDetailsState extends ConsumerState<BookDetails> {
                           height: 60,
                           width: double.infinity,
                           child: ElevatedButton(
-                            onPressed: () {},
+                            onPressed: () async {
+                              final library = await ref
+                                  .read(bookNotifierProvider.notifier)
+                                  .getLibrary();
+
+                              final entry = library
+                                  .where(
+                                    (item) =>
+                                        widget.book.openLibraryWorkId != null &&
+                                        item.book.openLibraryWorkId ==
+                                            widget.book.openLibraryWorkId,
+                                  )
+                                  .firstOrNull;
+
+                              if (entry == null || !context.mounted) return;
+
+                              context.push('/reader', extra: entry);
+                            },
                             child: Text("Open"),
                           ),
                         ),
@@ -220,11 +254,22 @@ class _BookDetailsState extends ConsumerState<BookDetails> {
                           widget.book.description ?? "No description available",
                         ),
                       ),
+                      SizedBox(height: 30),
                     ],
                   ),
                 ),
               ),
             ),
+            if (showSnackBar)
+              SnackBarWidget(
+                text: text,
+                backgroundColor: Colors.red,
+                onDismissed: () {
+                  setState(() {
+                    showSnackBar = false;
+                  });
+                },
+              ),
           ],
         ),
       ),
