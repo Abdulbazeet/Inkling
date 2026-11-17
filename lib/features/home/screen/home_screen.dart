@@ -146,7 +146,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             fontSize: 21,
           ),
         ),
-        const Text("See all"),
+       // const Text("See all"),
       ],
     );
   }
@@ -212,7 +212,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                           padding: const EdgeInsets.fromLTRB(20, 20, 20, 120),
                           sliver: SliverList(
                             delegate: SliverChildListDelegate([
-                              const RecapWidget(),
+                             // const RecapWidget(),
                               const SizedBox(height: 30),
                               _sectionHeader("Continue reading"),
                               const SizedBox(height: 10),

@@ -334,6 +334,39 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                             onPressed: selectedIds.isEmpty
                                 ? showImportSheet
                                 : () async {
+                                    final confirmed = await showDialog<bool>(
+                                      context: context,
+                                      builder: (dialogContext) => AlertDialog(
+                                        title: Text(
+                                          selectedIds.length == 1
+                                              ? 'Delete this book?'
+                                              : 'Delete ${selectedIds.length} books?',
+                                        ),
+                                        content: const Text(
+                                          'This removes the book from your library and from this device. This cannot be undone.',
+                                        ),
+                                        actions: [
+                                          TextButton(
+                                            onPressed: () =>
+                                                Navigator.of(dialogContext)
+                                                    .pop(false),
+                                            child: const Text('Cancel'),
+                                          ),
+                                          TextButton(
+                                            onPressed: () =>
+                                                Navigator.of(dialogContext)
+                                                    .pop(true),
+                                            style: TextButton.styleFrom(
+                                              foregroundColor: Colors.red,
+                                            ),
+                                            child: const Text('Delete'),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+
+                                    if (confirmed != true) return;
+
                                     await ref
                                         .read(libraryProvider.notifier)
                                         .removeBooks({...selectedIds});

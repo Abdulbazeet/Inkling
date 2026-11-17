@@ -38,6 +38,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   late final EpubDisplaySettings _displaySettings = EpubDisplaySettings(
     flow: EpubFlow.paginated,
     snap: true,
+    theme: EpubTheme.light(),
+
     fontSize: _fontSize.toInt(),
   );
 
