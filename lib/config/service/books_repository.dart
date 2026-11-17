@@ -2,16 +2,19 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:archive/archive_io.dart';
+import 'package:inkling/config/app_secret.dart';
 import 'package:inkling/config/helper.dart';
 import 'package:inkling/config/service/cache_keys.dart';
 import 'package:inkling/config/service/cache_repository.dart';
 import 'package:inkling/models/books.dart';
 import 'package:inkling/models/user_library.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_firestore/cloud_firestore.dart' hide Source;
 import 'package:dio/dio.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:xml/xml.dart';
 
 enum LibraryStatus { notInLibrary, onDevice, notOnDevice }
 
@@ -27,9 +30,7 @@ class BooksRepository {
       baseUrl: 'https://openlibrary.org',
       connectTimeout: const Duration(seconds: 15),
       receiveTimeout: const Duration(seconds: 15),
-      headers: {
-        'User-Agent': 'Inkling/1.0 (contact: abdulbazeetbalogun4@gmail.com)',
-      },
+      headers: {'User-Agent': 'Inkling/1.0 (contact: ${AppSecret.email})'},
     ),
   );
 
@@ -528,6 +529,8 @@ class BooksRepository {
         uri.pathSegments.length >= 2 &&
         uri.pathSegments.first == 'download') {
       id = 'ia_${uri.pathSegments[1]}';
+    } else if (uri != null && uri.host.endsWith('cloudinary.com')) {
+      id = uri.pathSegments.last.replaceAll(RegExp(r'\.epub$'), '');
     } else {
       final idMatch = RegExp(r'(?:/ebooks/|/cache/epub/)(\d+)')
           .firstMatch(downloadUrl);
@@ -609,6 +612,7 @@ class BooksRepository {
         existing ??
         UserLibrary(
           id: id,
+
           book: book.copyWith(
             gutenbergId: int.tryParse(id),
             internetArchiveId: id.startsWith('ia_') ? id.substring(3) : null,
@@ -620,6 +624,7 @@ class BooksRepository {
           ),
           downloadUrl: downloadUrl,
           dateAdded: DateTime.now(),
+          source: Source.online,
         );
 
     final record = Helper.pickNewer(
@@ -795,6 +800,178 @@ class BooksRepository {
 
       unawaited(batch.commit().catchError((_) {}));
     }
+  }
+
+  Future<UserLibrary> importBook({required File file}) async {
+    if (!file.path.toLowerCase().endsWith('.epub')) {
+      throw Exception('Only EPUB files can be imported.');
+    }
+
+    final user = FirebaseAuth.instance.currentUser;
+    final id = 'imp_${DateTime.now().millisecondsSinceEpoch}';
+
+    final directory = await Helper.booksDirectory();
+
+    if (!await directory.exists()) {
+      await directory.create(recursive: true);
+    }
+
+    final destination = await file.copy('${directory.path}/$id.epub');
+
+    final String downloadUrl;
+
+    try {
+      final response =
+          await Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 15),
+              sendTimeout: const Duration(minutes: 3),
+              receiveTimeout: const Duration(minutes: 1),
+            ),
+          ).post(
+            'https://api.cloudinary.com/v1_1/${AppSecret.cloudinaryCloudName}/raw/upload',
+            data: FormData.fromMap({
+              'upload_preset': AppSecret.cloudinaryUploadPreset,
+              'public_id': '$id.epub',
+              'file': await MultipartFile.fromFile(
+                destination.path,
+                filename: '$id.epub',
+              ),
+            }),
+          );
+
+      downloadUrl = (response.data as Map)['secure_url'] as String;
+    } catch (_) {
+      if (await destination.exists()) {
+        await destination.delete();
+      }
+
+      rethrow;
+    }
+    String? epubTitle;
+    String? epubDescription;
+    String? epubPublisher;
+    List<String> epubAuthors = [];
+    List<String> epubLanguages = [];
+    String? coverUrl;
+
+    try {
+      final archive = ZipDecoder().decodeBytes(await destination.readAsBytes());
+
+      final container = XmlDocument.parse(
+        utf8.decode(
+          archive.findFile('META-INF/container.xml')!.content as List<int>,
+        ),
+      );
+
+      final opfPath = container
+          .findAllElements('rootfile')
+          .first
+          .getAttribute('full-path')!;
+
+      final opf = XmlDocument.parse(
+        utf8.decode(archive.findFile(opfPath)!.content as List<int>),
+      );
+
+      final items = opf.findAllElements('item').toList();
+
+      final coverMetaId = opf
+          .findAllElements('meta')
+          .where((meta) => meta.getAttribute('name') == 'cover')
+          .map((meta) => meta.getAttribute('content'))
+          .firstOrNull;
+
+      final coverItem =
+          items
+              .where(
+                (item) => (item.getAttribute('properties') ?? '')
+                    .split(' ')
+                    .contains('cover-image'),
+              )
+              .firstOrNull ??
+          items
+              .where((item) => item.getAttribute('id') == coverMetaId)
+              .firstOrNull ??
+          items
+              .where(
+                (item) =>
+                    (item.getAttribute('media-type') ?? '').startsWith(
+                      'image/',
+                    ) &&
+                    '${item.getAttribute('id')}${item.getAttribute('href')}'
+                        .toLowerCase()
+                        .contains('cover'),
+              )
+              .firstOrNull;
+
+      final coverPath = Uri.parse(opfPath)
+          .resolve(Uri.decodeFull(coverItem!.getAttribute('href')!))
+          .path;
+
+      final coverBytes = archive.findFile(coverPath)!.content as List<int>;
+
+      final coverResponse =
+          await Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 15),
+              sendTimeout: const Duration(minutes: 1),
+              receiveTimeout: const Duration(minutes: 1),
+            ),
+          ).post(
+            'https://api.cloudinary.com/v1_1/${AppSecret.cloudinaryCloudName}/image/upload',
+            data: FormData.fromMap({
+              'upload_preset': AppSecret.cloudinaryUploadPreset,
+              'public_id': '${id}_cover',
+              'file': MultipartFile.fromBytes(
+                coverBytes,
+                filename: coverPath.split('/').last,
+              ),
+            }),
+          );
+
+      coverUrl = (coverResponse.data as Map)['secure_url'] as String;
+    } catch (_) {}
+
+    final record = UserLibrary(
+      id: id,
+      source: Source.import,
+      book: Book.fromMap({
+        'title':
+            epubTitle ??
+            file.path
+                .split(Platform.pathSeparator)
+                .last
+                .replaceAll(RegExp(r'\.epub$', caseSensitive: false), ''),
+        'authors': epubAuthors,
+        'description': epubDescription,
+        'languages': epubLanguages,
+        'publishers': epubPublisher == null ? null : [epubPublisher],
+        'coverUrl': coverUrl,
+        'source': 'import',
+      }),
+      downloadUrl: downloadUrl,
+      dateAdded: DateTime.now(),
+    );
+
+    await _serialized(() async {
+      final latest = await Helper.loadLibrary(user?.uid);
+
+      await _cacheRepository.save(
+        CacheKeys.library,
+        latest.addOrUpdateBook(record).toJson(),
+      );
+    });
+
+    if (user != null) {
+      unawaited(
+        Helper.collection
+            .doc('${user.uid}_$id')
+            .set({...record.toMap(), 'userId': user.uid})
+            .catchError((_) {}),
+      );
+    }
+
+    return record;
   }
 }
 

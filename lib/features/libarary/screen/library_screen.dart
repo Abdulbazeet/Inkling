@@ -2,10 +2,12 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:go_router/go_router.dart';
 import 'package:inkling/common/app_theme.dart';
 import 'package:inkling/config/helper.dart';
+import 'package:inkling/config/service/books_notifier.dart';
 import 'package:inkling/config/service/cache_keys.dart';
 import 'package:inkling/config/service/library_notifier.dart';
 import 'package:inkling/config/widget/snack_bar.dart';
@@ -68,6 +70,245 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
     });
   }
 
+  Future<void> showImportSheet() async {
+    File? pickedFile;
+    String pickedName = '';
+    int pickedSize = 0;
+    bool importing = false;
+    String? errorText;
+
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      isDismissible: false,
+      enableDrag: false,
+      backgroundColor: context.colors.bg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (context, setSheetState) {
+          final hasFile = pickedFile != null;
+          final primary = Theme.of(context).colorScheme.primary;
+
+          return PopScope(
+            canPop: !importing,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                12,
+                20,
+                MediaQuery.of(context).viewPadding.bottom + 20,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.grey.withValues(alpha: .4),
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Import a book',
+                          style: context.text.titleMedium,
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: importing
+                            ? null
+                            : () => Navigator.of(context).pop(),
+                        icon: const Icon(Icons.close),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: importing
+                        ? null
+                        : () async {
+                            final result = await FilePicker.platform.pickFiles(
+                              type: FileType.custom,
+                              allowedExtensions: ['epub'],
+                            );
+                            final picked = result?.files.single;
+
+                            if (picked == null || picked.path == null) return;
+
+                            if (!picked.path!.toLowerCase().endsWith('.epub')) {
+                              setSheetState(
+                                () => errorText =
+                                    'Only EPUB files are supported.',
+                              );
+                              return;
+                            }
+
+                            setSheetState(() {
+                              pickedFile = File(picked.path!);
+                              pickedName = picked.name;
+                              pickedSize = picked.size;
+                              errorText = null;
+                            });
+                          },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        color: hasFile
+                            ? primary.withValues(alpha: .08)
+                            : context.colors.surface,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: hasFile
+                              ? primary
+                              : Colors.grey.withValues(alpha: .4),
+                          width: hasFile ? 1.5 : 1,
+                        ),
+                      ),
+                      child: hasFile
+                          ? Row(
+                              children: [
+                                Icon(
+                                  Icons.check_circle,
+                                  color: primary,
+                                  size: 32,
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        pickedName,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: context.text.titleMedium,
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        '${(pickedSize / (1024 * 1024)).toStringAsFixed(1)} MB  •  Tap to change',
+                                        style: context.text.bodySmall,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                IconButton(
+                                  onPressed: importing
+                                      ? null
+                                      : () => setSheetState(() {
+                                          pickedFile = null;
+                                          pickedName = '';
+                                          pickedSize = 0;
+                                        }),
+                                  icon: const Icon(Icons.close),
+                                ),
+                              ],
+                            )
+                          : Column(
+                              children: [
+                                Icon(
+                                  Icons.upload_file,
+                                  size: 40,
+                                  color: primary,
+                                ),
+                                const SizedBox(height: 10),
+                                Text(
+                                  'Tap to choose an EPUB',
+                                  style: context.text.titleMedium,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Only .epub files are supported',
+                                  style: context.text.bodySmall,
+                                ),
+                              ],
+                            ),
+                    ),
+                  ),
+                  if (errorText != null) ...[
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.error_outline,
+                          color: Colors.red,
+                          size: 18,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            errorText!,
+                            style: const TextStyle(color: Colors.red),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                    ),
+                    onPressed: importing || !hasFile
+                        ? null
+                        : () async {
+                            setSheetState(() {
+                              importing = true;
+                              errorText = null;
+                            });
+
+                            try {
+                              await ref
+                                  .read(bookNotifierProvider.notifier)
+                                  .importBook(file: pickedFile!);
+
+                              ref.invalidate(libraryProvider);
+
+                              if (context.mounted) Navigator.of(context).pop();
+                            } catch (_) {
+                              setSheetState(() {
+                                importing = false;
+                                errorText = 'Import failed. Check your connection and try again.';
+                              });
+                            }
+                          },
+                    child: importing
+                        ? const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              SizedBox(
+                                height: 18,
+                                width: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              ),
+                              SizedBox(width: 12),
+                              Text('Uploading...'),
+                            ],
+                          )
+                        : Text(hasFile ? 'Import book' : 'Select a file first'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -91,7 +332,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                           Text('Library', style: context.text.displayMedium),
                           ElevatedButton.icon(
                             onPressed: selectedIds.isEmpty
-                                ? () {}
+                                ? showImportSheet
                                 : () async {
                                     await ref
                                         .read(libraryProvider.notifier)

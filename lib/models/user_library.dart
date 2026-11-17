@@ -6,6 +6,9 @@ const Object _notProvided = Object();
 
 /// The whole library as stored under CacheKeys.library.
 /// [userId] is the owner's uid. null means a guest library.
+/// e
+enum Source { online, import }
+
 class Library {
   final String? userId;
   final List<UserLibrary> books;
@@ -80,10 +83,13 @@ class UserLibrary {
   final int? totalPages;
   final double progress;
   final Map<String, dynamic>? locator;
+  final Source? source;
   final DateTime dateAdded;
   final DateTime? lastReadAt;
 
   const UserLibrary({
+    this.source = Source.online,
+
     required this.id,
     required this.book,
     required this.downloadUrl,
@@ -99,6 +105,7 @@ class UserLibrary {
 
   UserLibrary copyWith({
     String? id,
+    Source? source,
     Book? book,
     String? downloadUrl,
     int? currentPage,
@@ -111,6 +118,7 @@ class UserLibrary {
     return UserLibrary(
       id: id ?? this.id,
       book: book ?? this.book,
+      source: source ?? this.source,
       downloadUrl: downloadUrl ?? this.downloadUrl,
       currentPage: currentPage ?? this.currentPage,
       totalPages: identical(totalPages, _notProvided)
@@ -134,6 +142,7 @@ class UserLibrary {
       'book': book.toMap(),
       'downloadUrl': downloadUrl,
       'currentPage': currentPage,
+      'source': source?.name,
       'totalPages': totalPages,
       'progress': progress,
       'locator': locator,
@@ -154,6 +163,12 @@ class UserLibrary {
       book: Book.fromMap(Map<String, dynamic>.from(map['book'] as Map)),
       downloadUrl: map['downloadUrl'] as String? ?? '',
       currentPage: (map['currentPage'] as num?)?.toInt() ?? 0,
+      source: map['source'] == null
+          ? Source.online
+          : Source.values.firstWhere(
+              (e) => e.name == map['source'],
+              orElse: () => Source.online,
+            ),
       totalPages: (map['totalPages'] as num?)?.toInt(),
       progress: ((map['progress'] as num?)?.toDouble() ?? 0.0)
           .clamp(0.0, 1.0)

@@ -173,6 +173,15 @@ class BooksNotifier extends AsyncNotifier<List<Book>> {
       rethrow;
     }
   }
+
+  Future<UserLibrary> importBook({required File file}) async {
+    try {
+      return await _booksRepository.importBook(file: file);
+    } catch (e, st) {
+      debugPrintStack(stackTrace: st);
+      rethrow;
+    }
+  }
 }
 
 final bookNotifierProvider = AsyncNotifierProvider<BooksNotifier, List<Book>>(
