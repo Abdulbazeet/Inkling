@@ -18,6 +18,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   List<Book>? trendingBooks;
   List<Book>? bookResults;
+  final _scroll = ScrollController();
+  int _page = 1;
+  String _query = '';
+  bool _hasMore = true;
+  bool _isLoadingMore = false;
 
   Future<void> _loadBooks() async {
     try {
@@ -38,6 +43,50 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     }
   }
 
+void _onScroll() {
+    if (_scroll.position.pixels >= _scroll.position.maxScrollExtent - 300) {
+      _loadMore();
+    }
+  }
+
+  Future<void> _loadMore() async {
+    if (isMainScreen ||
+        isSearching ||
+        _isLoadingMore ||
+        !_hasMore ||
+        bookResults == null) {
+      return;
+    }
+
+    final query = _query;
+    setState(() => _isLoadingMore = true);
+
+    try {
+      final more = await ref
+          .read(bookNotifierProvider.notifier)
+          .searchBooks(title: query, page: _page + 1);
+
+      if (!mounted || query != _query) return;
+
+      setState(() {
+        _page++;
+        final seen = bookResults!.map((b) => b.openLibraryWorkId).toSet();
+        bookResults = [
+          ...bookResults!,
+          ...more.where(
+            (b) =>
+                b.openLibraryWorkId == null ||
+                !seen.contains(b.openLibraryWorkId),
+          ),
+        ];
+        if (more.length < 20) _hasMore = false;
+        _isLoadingMore = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _isLoadingMore = false);
+    }
+  }
   bool isSearching = false;
   bool isMainScreen = true;
   @override

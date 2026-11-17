@@ -256,13 +256,13 @@ class BooksRepository {
     }
   }
 
-  Future<List<Book>> searchBook({required String title}) async {
-    try {
+Future<List<Book>> searchBook({required String title, int page = 1}) async {    try {
       final response = await _dio.get(
         '/search.json',
         queryParameters: {
           'title': title,
           'limit': 20,
+          'page': page,
           'fields':
               'key,title,author_name,first_publish_year,'
               'cover_i,edition_count,subject,isbn,description',

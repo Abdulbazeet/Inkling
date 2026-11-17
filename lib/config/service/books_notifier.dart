@@ -55,15 +55,15 @@ class BooksNotifier extends AsyncNotifier<List<Book>> {
     }
   }
 
-  Future<List<Book>> searchBooks({required String title}) async {
-    state = const AsyncValue.loading();
+ Future<List<Book>> searchBooks({required String title, int page = 1}) async {
+    if (page == 1) state = const AsyncValue.loading();
     try {
-      final books = await _booksRepository.searchBook(title: title);
-      state = AsyncValue.data(books);
+      final books = await _booksRepository.searchBook(title: title, page: page);
+      if (page == 1) state = AsyncValue.data(books);
       return books;
     } catch (e, st) {
       debugPrintStack(stackTrace: st);
-
+      if (page > 1) rethrow;
       state = AsyncValue.error(e, st);
       return [];
     }
