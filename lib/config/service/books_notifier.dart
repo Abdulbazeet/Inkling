@@ -182,6 +182,14 @@ class BooksNotifier extends AsyncNotifier<List<Book>> {
       rethrow;
     }
   }
+
+  Future<void> uploadPendingImports() async {
+    try {
+      await _booksRepository.uploadPendingImports();
+    } catch (e, st) {
+      debugPrintStack(stackTrace: st);
+    }
+  }
 }
 
 final bookNotifierProvider = AsyncNotifierProvider<BooksNotifier, List<Book>>(

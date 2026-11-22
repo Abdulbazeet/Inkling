@@ -295,7 +295,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen> {
                                 ),
                               ),
                               SizedBox(width: 12),
-                              Text('Uploading...'),
+                              Text('Importing...'),
                             ],
                           )
                         : Text(hasFile ? 'Import book' : 'Select a file first'),

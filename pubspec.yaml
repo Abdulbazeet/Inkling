@@ -39,6 +39,7 @@ dependencies:
   archive: ^4.7.1
   xml: ^7.0.1
   csv: ^6.0.0
+  connectivity_plus: ^7.3.2
 
 dev_dependencies:
   flutter_test:

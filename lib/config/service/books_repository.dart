@@ -256,7 +256,8 @@ class BooksRepository {
     }
   }
 
-Future<List<Book>> searchBook({required String title, int page = 1}) async {    try {
+  Future<List<Book>> searchBook({required String title, int page = 1}) async {
+    try {
       final response = await _dio.get(
         '/search.json',
         queryParameters: {
@@ -741,7 +742,7 @@ Future<List<Book>> searchBook({required String title, int page = 1}) async {    
           toPush.remove(remote.id);
         }
       }
-
+      toPush.removeWhere((id) => merged[id]!.pendingUpload);
       await _cacheRepository.save(
         CacheKeys.library,
         Library(userId: user.uid, books: merged.values.toList()).toJson(),
@@ -820,49 +821,18 @@ Future<List<Book>> searchBook({required String title, int page = 1}) async {    
     final id = 'imp_${DateTime.now().millisecondsSinceEpoch}';
 
     final directory = await Helper.booksDirectory();
-
     if (!await directory.exists()) {
       await directory.create(recursive: true);
     }
 
     final destination = await file.copy('${directory.path}/$id.epub');
 
-    final String downloadUrl;
-
-    try {
-      final response =
-          await Dio(
-            BaseOptions(
-              connectTimeout: const Duration(seconds: 15),
-              sendTimeout: const Duration(minutes: 3),
-              receiveTimeout: const Duration(minutes: 1),
-            ),
-          ).post(
-            'https://api.cloudinary.com/v1_1/${AppSecret.cloudinaryCloudName}/raw/upload',
-            data: FormData.fromMap({
-              'upload_preset': AppSecret.cloudinaryUploadPreset,
-              'public_id': '$id.epub',
-              'file': await MultipartFile.fromFile(
-                destination.path,
-                filename: '$id.epub',
-              ),
-            }),
-          );
-
-      downloadUrl = (response.data as Map)['secure_url'] as String;
-    } catch (_) {
-      if (await destination.exists()) {
-        await destination.delete();
-      }
-
-      rethrow;
-    }
     String? epubTitle;
     String? epubDescription;
     String? epubPublisher;
     List<String> epubAuthors = [];
     List<String> epubLanguages = [];
-    String? coverUrl;
+    String? coverUrl; // local file path until uploaded
 
     try {
       final archive = ZipDecoder().decodeBytes(await destination.readAsBytes());
@@ -919,26 +889,11 @@ Future<List<Book>> searchBook({required String title, int page = 1}) async {    
 
       final coverBytes = archive.findFile(coverPath)!.content as List<int>;
 
-      final coverResponse =
-          await Dio(
-            BaseOptions(
-              connectTimeout: const Duration(seconds: 15),
-              sendTimeout: const Duration(minutes: 1),
-              receiveTimeout: const Duration(minutes: 1),
-            ),
-          ).post(
-            'https://api.cloudinary.com/v1_1/${AppSecret.cloudinaryCloudName}/image/upload',
-            data: FormData.fromMap({
-              'upload_preset': AppSecret.cloudinaryUploadPreset,
-              'public_id': '${id}_cover',
-              'file': MultipartFile.fromBytes(
-                coverBytes,
-                filename: coverPath.split('/').last,
-              ),
-            }),
-          );
-
-      coverUrl = (coverResponse.data as Map)['secure_url'] as String;
+      // Save the cover locally; it gets uploaded later with the book.
+      final ext = coverPath.contains('.') ? coverPath.split('.').last : 'jpg';
+      final coverFile = File('${directory.path}/${id}_cover.$ext');
+      await coverFile.writeAsBytes(coverBytes);
+      coverUrl = coverFile.path;
     } catch (_) {}
 
     final record = UserLibrary(
@@ -958,29 +913,129 @@ Future<List<Book>> searchBook({required String title, int page = 1}) async {    
         'coverUrl': coverUrl,
         'source': 'import',
       }),
-      downloadUrl: downloadUrl,
+      downloadUrl: '',
+      pendingUpload: true,
       dateAdded: DateTime.now(),
     );
 
     await _serialized(() async {
       final latest = await Helper.loadLibrary(user?.uid);
-
       await _cacheRepository.save(
         CacheKeys.library,
         latest.addOrUpdateBook(record).toJson(),
       );
     });
 
-    if (user != null) {
-      unawaited(
-        Helper.collection
-            .doc('${user.uid}_$id')
-            .set({...record.toMap(), 'userId': user.uid})
-            .catchError((_) {}),
-      );
-    }
+    // Try right away; if offline this just fails quietly and retries later.
+    unawaited(uploadPendingImports().catchError((_) {}));
 
     return record;
+  }
+
+  bool _uploadingImports = false;
+
+  Future<String> _uploadToCloudinary({
+    required String resource, // 'raw' or 'image'
+    required String publicId,
+    required MultipartFile file,
+  }) async {
+    final response =
+        await Dio(
+          BaseOptions(
+            connectTimeout: const Duration(seconds: 15),
+            sendTimeout: const Duration(minutes: 3),
+            receiveTimeout: const Duration(minutes: 1),
+          ),
+        ).post(
+          'https://api.cloudinary.com/v1_1/${AppSecret.cloudinaryCloudName}/$resource/upload',
+          data: FormData.fromMap({
+            'upload_preset': AppSecret.cloudinaryUploadPreset,
+            'public_id': publicId,
+            'file': file,
+          }),
+        );
+    return (response.data as Map)['secure_url'] as String;
+  }
+
+  Future<void> uploadPendingImports() async {
+    if (_uploadingImports) return;
+    _uploadingImports = true;
+
+    try {
+      final user = FirebaseAuth.instance.currentUser;
+      final directory = await Helper.booksDirectory();
+      final library = await Helper.loadLibrary(user?.uid);
+      final pending = library.books.where((b) => b.pendingUpload).toList();
+
+      for (final entry in pending) {
+        try {
+          final epub = File('${directory.path}/${entry.id}.epub');
+          if (!await epub.exists()) continue;
+
+          final downloadUrl = await _uploadToCloudinary(
+            resource: 'raw',
+            publicId: '${entry.id}.epub',
+            file: await MultipartFile.fromFile(
+              epub.path,
+              filename: '${entry.id}.epub',
+            ),
+          );
+
+          var coverUrl = entry.book.coverUrl;
+          if (coverUrl != null && !coverUrl.startsWith('http')) {
+            final coverFile = File(coverUrl);
+            if (await coverFile.exists()) {
+              try {
+                coverUrl = await _uploadToCloudinary(
+                  resource: 'image',
+                  publicId: '${entry.id}_cover',
+                  file: await MultipartFile.fromFile(
+                    coverFile.path,
+                    filename: coverFile.path.split('/').last,
+                  ),
+                );
+                // await coverFile.delete();
+              } catch (_) {
+                continue; // retry the whole entry next time
+              }
+            } else {
+              coverUrl = null;
+            }
+          }
+
+          UserLibrary? saved;
+          await _serialized(() async {
+            final latest = await Helper.loadLibrary(user?.uid);
+            final current = latest.findBook(entry.id);
+            if (current == null) return; // deleted while uploading
+
+            saved = current.copyWith(
+              downloadUrl: downloadUrl,
+              pendingUpload: false,
+              book: current.book.copyWith(coverUrl: coverUrl),
+            );
+
+            await _cacheRepository.save(
+              CacheKeys.library,
+              latest.addOrUpdateBook(saved!).toJson(),
+            );
+          });
+
+          if (saved != null && user != null) {
+            unawaited(
+              Helper.collection
+                  .doc('${user.uid}_${entry.id}')
+                  .set({...saved!.toMap(), 'userId': user.uid})
+                  .catchError((_) {}),
+            );
+          }
+        } catch (_) {
+          // Offline or failed: stays pending, retried on next trigger.
+        }
+      }
+    } finally {
+      _uploadingImports = false;
+    }
   }
 }
 

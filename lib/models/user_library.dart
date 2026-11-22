@@ -86,6 +86,7 @@ class UserLibrary {
   final Source? source;
   final DateTime dateAdded;
   final DateTime? lastReadAt;
+  final bool pendingUpload;
 
   const UserLibrary({
     this.source = Source.online,
@@ -99,6 +100,7 @@ class UserLibrary {
     this.locator,
     required this.dateAdded,
     this.lastReadAt,
+    this.pendingUpload = false,
   });
 
   bool get isFinished => progress >= 1.0;
@@ -114,6 +116,7 @@ class UserLibrary {
     Object? locator = _notProvided,
     DateTime? dateAdded,
     Object? lastReadAt = _notProvided,
+    bool? pendingUpload,
   }) {
     return UserLibrary(
       id: id ?? this.id,
@@ -132,6 +135,7 @@ class UserLibrary {
       lastReadAt: identical(lastReadAt, _notProvided)
           ? this.lastReadAt
           : lastReadAt as DateTime?,
+      pendingUpload: pendingUpload ?? this.pendingUpload,
     );
   }
 
@@ -148,6 +152,7 @@ class UserLibrary {
       'locator': locator,
       'dateAdded': dateAdded.toIso8601String(),
       'lastReadAt': lastReadAt?.toIso8601String(),
+      'pendingUpload': pendingUpload,
     };
   }
 
@@ -178,6 +183,7 @@ class UserLibrary {
           : Map<String, dynamic>.from(map['locator'] as Map),
       dateAdded: parseDate(map['dateAdded']) ?? DateTime.now(),
       lastReadAt: parseDate(map['lastReadAt']),
+      pendingUpload: map['pendingUpload'] as bool? ?? false,
     );
   }
 }
