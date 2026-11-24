@@ -11,4 +11,5 @@ class CacheKeys {
   static const String library = 'user-library';
   static const String streakStats = 'streak_stats';
   static const readerFontSize = 'reader_font_size';
+  static const completedDays = 'completed_days';
 }

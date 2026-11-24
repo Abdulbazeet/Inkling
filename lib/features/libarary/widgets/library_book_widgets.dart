@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -24,6 +26,36 @@ class LibraryBookWidgets extends StatefulWidget {
 }
 
 class _LibraryBookWidgetsState extends State<LibraryBookWidgets> {
+  Widget _buildCover(String? url) {
+    final placeholder = Container(
+      height: 120,
+      width: 80,
+      color: Colors.grey.shade300,
+    );
+
+    if (url == null || url.isEmpty) return placeholder;
+
+    if (url.startsWith('http')) {
+      return CachedNetworkImage(
+        imageUrl: url,
+        fit: BoxFit.contain,
+        placeholder: (context, url) => Container(color: Colors.grey.shade300),
+        errorWidget: (context, url, error) => Container(
+          color: Colors.grey.shade300,
+          alignment: Alignment.center,
+          child: const Icon(Icons.refresh),
+        ),
+      );
+    }
+
+    final file = File(url);
+    return Image.file(
+      file,
+      fit: BoxFit.contain,
+      errorBuilder: (context, error, stack) => placeholder,
+    );
+  }
+
   // bool isLongClicked = true;
   // bool isSelected = false;
   @override
@@ -38,27 +70,7 @@ class _LibraryBookWidgetsState extends State<LibraryBookWidgets> {
                   child: Stack(
                     children: [
                       ClipRRect(
-                        child: widget.userLibrary!.book.coverUrl != null
-                            ? CachedNetworkImage(
-                                //  key: ValueKey(_retry),
-                                imageUrl: widget.userLibrary!.book.coverUrl!,
-                                fit: BoxFit.contain,
-                                placeholder: (context, url) =>
-                                    Container(color: Colors.grey.shade300),
-                                errorWidget: (context, url, error) => InkWell(
-                                  // onTap: () => setState(() => _retry++),
-                                  child: Container(
-                                    color: Colors.grey.shade300,
-                                    alignment: Alignment.center,
-                                    child: const Icon(Icons.refresh),
-                                  ),
-                                ),
-                              )
-                            : Container(
-                                height: 120,
-                                width: 80,
-                                color: Colors.grey.shade300,
-                              ),
+                        child: _buildCover(widget.userLibrary!.book.coverUrl),
                       ),
                       Positioned(
                         bottom: 0,

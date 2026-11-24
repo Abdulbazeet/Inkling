@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:inkling/common/app_theme.dart';
 import 'package:inkling/config/service/books_notifier.dart';
 import 'package:inkling/config/service/cache_keys.dart';
@@ -85,22 +87,62 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   int minutes = 0;
   Map<String, int> daySeconds = {};
-
+  Set<String> completedDays = {};
   Future<void> _checkGoal() async {
     await ref.read(userPreferenceProvider.future);
     final days = await ref.read(readingRepositoryProvider).secondsByDate();
-    final todayMinutes =
-        (days[DateTime.now().toIso8601String().substring(0, 10)] ?? 0) ~/ 60;
+    final cache = ref.read(cacheRepositoryProvider);
+
+    final today = DateTime.now().toIso8601String().substring(0, 10);
+    final todayMinutes = (days[today] ?? 0) ~/ 60;
+    final currentGoal = goal;
+
+    final stored = await cache.get(CacheKeys.completedDays);
+    final done = <String>{
+      if (stored != null) ...List<String>.from(jsonDecode(stored) as List),
+    };
+
+    var changed = false;
+    if (stored == null) {
+      // First run after this update: keep the days already done at the current goal.
+      for (final e in days.entries) {
+        if (e.value >= currentGoal * 60) changed |= done.add(e.key);
+      }
+    }
+    if (todayMinutes >= currentGoal) changed |= done.add(today);
+
+    if (stored == null || changed) {
+      await cache.save(CacheKeys.completedDays, jsonEncode(done.toList()));
+    }
 
     if (!mounted) return;
 
     setState(() {
       daySeconds = days;
+      completedDays = done;
       minutes = todayMinutes;
-      reached = todayMinutes >= goal;
+      reached = todayMinutes >= currentGoal;
     });
 
     if (reached) ref.read(streaksProvider.notifier).goalReached();
+  }
+
+  int _streakFrom(Set<String> done) {
+    String key(DateTime d) =>
+        DateTime(d.year, d.month, d.day).toIso8601String().substring(0, 10);
+
+    var day = DateTime.now();
+    // Today not done yet? The streak is still alive if yesterday was done.
+    if (!done.contains(key(day))) {
+      day = DateTime(day.year, day.month, day.day - 1);
+    }
+
+    var count = 0;
+    while (done.contains(key(day))) {
+      count++;
+      day = DateTime(day.year, day.month, day.day - 1);
+    }
+    return count;
   }
 
   @override
@@ -146,7 +188,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             fontSize: 21,
           ),
         ),
-       // const Text("See all"),
+        // const Text("See all"),
       ],
     );
   }
@@ -184,6 +226,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   right: 0,
                   height: heroHeight,
                   child: StreakWidget(
+                    completedDays: completedDays,
                     offset: _offset,
                     sheetTop: sheetTop,
                     barHeight: _barHeight,
@@ -212,7 +255,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                           padding: const EdgeInsets.fromLTRB(20, 20, 20, 120),
                           sliver: SliverList(
                             delegate: SliverChildListDelegate([
-                             // const RecapWidget(),
+                              // const RecapWidget(),
                               const SizedBox(height: 30),
                               _sectionHeader("Continue reading"),
                               const SizedBox(height: 10),
@@ -249,8 +292,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                           : hour < 17
                           ? 'Good afternoon'
                           : 'Good evening';
-                      final streak =
+                      final saved =
                           ref.watch(streaksProvider).value?.displayStreak ?? 0;
+                      final computed = _streakFrom(completedDays);
+                      final streak = computed > saved ? computed : saved;
                       final t = (offset / collapseDistance)
                           .clamp(0.0, 1.0)
                           .toDouble();

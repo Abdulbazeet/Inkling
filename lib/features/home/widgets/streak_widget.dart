@@ -13,6 +13,7 @@ class StreakWidget extends ConsumerWidget {
   final int minutes;
   final bool reached;
   final Map<String, int> daySeconds;
+  final Set<String> completedDays;
 
   const StreakWidget({
     super.key,
@@ -20,6 +21,7 @@ class StreakWidget extends ConsumerWidget {
     required this.sheetTop,
     required this.barHeight,
     required this.collapseDistance,
+    required this.completedDays,
     required this.goal,
     required this.minutes,
     required this.reached,
@@ -37,16 +39,15 @@ class StreakWidget extends ConsumerWidget {
     );
     final contentHeight = sheetTop - barHeight - 16 - 12;
     final light = context.colors.textPrimary;
-    final weekDone = List.generate(
+   final weekDone = List.generate(
       7,
-      (i) =>
-          (daySeconds[DateTime(
-                weekStart.year,
-                weekStart.month,
-                weekStart.day + i,
-              ).toIso8601String().substring(0, 10)] ??
-              0) >=
-          goal * 60,
+      (i) => completedDays.contains(
+        DateTime(
+          weekStart.year,
+          weekStart.month,
+          weekStart.day + i,
+        ).toIso8601String().substring(0, 10),
+      ),
     );
     final doneCount = weekDone.where((d) => d).length;
 

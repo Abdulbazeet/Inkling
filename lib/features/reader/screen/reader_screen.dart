@@ -1,16 +1,22 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_epub_viewer/flutter_epub_viewer.dart';
+import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_tts/flutter_tts.dart';
+
 import 'package:inkling/common/app_theme.dart';
 import 'package:inkling/config/service/books_notifier.dart';
 import 'package:inkling/config/service/cache_keys.dart';
 import 'package:inkling/config/service/cache_repository.dart';
 import 'package:inkling/config/service/download_notifier.dart';
+import 'package:inkling/config/service/epub_text.dart';
 import 'package:inkling/config/service/library_notifier.dart';
 import 'package:inkling/features/reader/services/reading_repository.dart';
 import 'package:inkling/models/user_library.dart';
+import 'package:wakelock_plus/wakelock_plus.dart';
 
 class ReaderScreen extends ConsumerStatefulWidget {
   const ReaderScreen({super.key, required this.entry});
@@ -38,8 +44,20 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   late final EpubDisplaySettings _displaySettings = EpubDisplaySettings(
     flow: EpubFlow.paginated,
     snap: true,
-    theme: EpubTheme.light(),
+    theme: EpubTheme.custom(
+      backgroundDecoration: BoxDecoration(color: Colors.white),
 
+      foregroundColor: Colors.black,
+      customCss: {
+        'p, span, div, li, a, em, strong, i, b, td, blockquote': {
+          'font-size': '1em !important',
+        },
+        'h1': {'font-size': '1.8em !important'},
+        'h2': {'font-size': '1.5em !important'},
+        'h3': {'font-size': '1.3em !important'},
+        'h4, h5, h6': {'font-size': '1.1em !important'},
+      },
+    ),
     fontSize: _fontSize.toInt(),
   );
 
@@ -76,12 +94,25 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   bool _unsynced = false;
   bool _scrubbing = false;
   bool _showControls = true;
+  final FlutterTts _tts = FlutterTts();
+  EpubText? _epubText;
+  List<String> _queue = [];
+  int _spine = 0;
+  int _sentence = 0;
+  int _syncToken = 0;
+  bool _speaking = false;
+  bool _inBackground = false;
+  double? _bgProgress;
+  String? _bgCfi;
+  DateTime _lastBgSave = DateTime.now();
+  String? _spokenCfi;
 
   @override
   void initState() {
     super.initState();
 
     WidgetsBinding.instance.addObserver(this);
+    WakelockPlus.enable();
 
     _notifier = ref.read(bookNotifierProvider.notifier);
     _library = ref.read(libraryProvider.notifier);
@@ -90,11 +121,26 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     _reading = ref.read(readingRepositoryProvider);
 
     _prepare();
+    _tts.awaitSpeakCompletion(true);
+    _tts.setLanguage('en-US');
+    _tts.setSpeechRate(0.5);
+    if (Platform.isIOS) {
+      _tts.setSharedInstance(true);
+      _tts.setIosAudioCategory(IosTextToSpeechAudioCategory.playback, [
+        IosTextToSpeechAudioCategoryOptions.allowBluetooth,
+        IosTextToSpeechAudioCategoryOptions.allowBluetoothA2DP,
+        IosTextToSpeechAudioCategoryOptions.mixWithOthers,
+      ]);
+    }
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    WakelockPlus.disable();
+    _speaking = false;
+    _tts.stop();
+    if (Platform.isAndroid) FlutterForegroundTask.stopService();
     _saveTimer?.cancel();
     _accrue();
     unawaited(_save(syncToCloud: true));
@@ -105,13 +151,116 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused) {
+      _inBackground = true;
       _accrue();
-      _lastHeartbeat = null;
+      if (!_speaking) _lastHeartbeat = null;
       _saveTimer?.cancel();
       unawaited(_save(syncToCloud: true));
-    } else if (state == AppLifecycleState.resumed && _lastLocation != null) {
-      _lastHeartbeat = DateTime.now();
+    } else if (state == AppLifecycleState.resumed) {
+      _inBackground = false;
+      if (_speaking && _sentence < _queue.length) {
+        _syncViewer(
+          _queue[_sentence],
+        ); // add: jump the page back to the current line
+      }
+      WakelockPlus.enable();
+      if (_lastLocation != null) _lastHeartbeat = DateTime.now();
     }
+  }
+
+  Future<void> _toggleSpeech() async {
+    if (_speaking) {
+      await _stopSpeech();
+      return;
+    }
+
+    final file = await _notifier.getLocalFile(_entry.id);
+    if (file == null) return;
+
+    _epubText ??= await EpubText.open(file);
+
+    final cfi = _lastLocation?.startCfi ?? _initialCfi;
+    _spine = (cfi == null ? null : EpubText.spineIndexOf(cfi)) ?? 0;
+    _queue = _epubText!.sentences(_spine);
+    _sentence = 0;
+
+    // Start from the top of the page the user is looking at.
+    try {
+      final page = ((await _epubController.extractCurrentPageText()).text ?? '')
+          .trim();
+      final probe = page.split(RegExp(r'\s+')).take(6).join(' ');
+      final i = _queue.indexWhere((s) => s.contains(probe));
+      if (i >= 0) _sentence = i;
+    } catch (_) {}
+
+    if (Platform.isAndroid) {
+      await FlutterForegroundTask.requestNotificationPermission();
+      await FlutterForegroundTask.startService(
+        serviceId: 256,
+        notificationTitle: _entry.book.title ?? 'Reading aloud',
+        notificationText: 'Reading aloud',
+      );
+    }
+
+    setState(() => _speaking = true);
+    _speakLoop();
+  }
+
+  Future<void> _speakLoop() async {
+    while (_speaking) {
+      if (_sentence >= _queue.length) {
+        _spine++;
+        if (_spine >= _epubText!.length) break; // end of book
+        _queue = _epubText!.sentences(_spine);
+        _sentence = 0;
+        continue;
+      }
+
+      final text = _queue[_sentence];
+      unawaited(_syncViewer(text)); // don't make speech wait for the highlight
+      await _tts.speak(text); // returns when the sentence is finished
+      if (!_speaking) return;
+      _sentence++;
+      _trackBackground();
+    }
+    if (_speaking) await _stopSpeech();
+  }
+
+  Future<void> _syncViewer(String sentence) async {
+    if (_inBackground || !_speaking) return;
+    final token = ++_syncToken;
+    try {
+      final query = sentence.length > 60 ? sentence.substring(0, 60) : sentence;
+      final results = await _epubController.search(query: query);
+      if (results.isEmpty || token != _syncToken || _inBackground) return;
+
+      final cfi = results.first.cfi;
+      final previous = _spokenCfi;
+      _spokenCfi = cfi;
+
+      if (previous != null) _epubController.removeHighlight(cfi: previous);
+      _epubController.addHighlight(
+        cfi: cfi,
+        color: Colors.yellow,
+        opacity: 0.4,
+      );
+      _epubController.display(
+        cfi: cfi,
+      ); // turns the page when the line is on the next one
+    } catch (_) {}
+  }
+
+  Future<void> _stopSpeech() async {
+    _speaking = false;
+    _syncToken++;
+    await _tts.stop();
+    if (Platform.isAndroid) await FlutterForegroundTask.stopService();
+
+    final cfi = _spokenCfi;
+    if (cfi != null) _epubController.removeHighlight(cfi: cfi);
+    _spokenCfi = null;
+
+    if (mounted) setState(() {});
   }
 
   void _accrue() {
@@ -184,8 +333,9 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         if (syncToCloud) _cloudSeconds += cloudSeconds;
       }
     }
-    final location = _lastLocation;
-    if (location == null) return;
+    final progress = _bgProgress ?? _lastLocation?.progress;
+    final cfi = _bgCfi ?? _lastLocation?.startCfi;
+    if (progress == null || cfi == null) return;
 
     final needed = syncToCloud ? (_unsaved || _unsynced) : _unsaved;
     if (!needed) return;
@@ -196,8 +346,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     try {
       await _library.updateProgress(
         id: _entry.id,
-        progress: location.progress,
-        locator: {'cfi': location.startCfi},
+        progress: progress,
+        locator: {'cfi': cfi},
         syncToCloud: syncToCloud,
       );
     } catch (_) {
@@ -219,6 +369,27 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
         ),
       ),
     );
+  }
+
+  void _trackBackground() {
+    if (!_inBackground || _epubText == null) return;
+
+    _accrue(); // reading time keeps counting
+
+    final inChapter = _queue.isEmpty ? 0.0 : _sentence / _queue.length;
+    _bgProgress = ((_spine + inChapter) / _epubText!.length)
+        .clamp(0.0, 1.0)
+        .toDouble();
+    // Start of the chapter being read: a safe place to reopen if the app dies.
+    _bgCfi = 'epubcfi(/6/${(_spine + 1) * 2}!)';
+    _unsaved = true;
+    _unsynced = true;
+
+    final now = DateTime.now();
+    if (now.difference(_lastBgSave) > const Duration(seconds: 30)) {
+      _lastBgSave = now;
+      unawaited(_save(syncToCloud: true)); // local + cloud, same as pause
+    }
   }
 
   @override
@@ -316,6 +487,8 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                   }
                 },
                 onRelocated: (location) {
+                  _bgProgress = null;
+                  _bgCfi = null;
                   _accrue();
                   _lastLocation = location;
                   _unsaved = true;
@@ -350,6 +523,14 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                 backgroundColor: context.colors.bg,
                 foregroundColor: context.colors.textPrimary,
                 actions: [
+                  IconButton(
+                    icon: Icon(
+                      _speaking
+                          ? Icons.stop_circle_outlined
+                          : Icons.volume_up_rounded,
+                    ),
+                    onPressed: _toggleSpeech,
+                  ),
                   IconButton(
                     icon: const Icon(Icons.text_fields_rounded),
                     onPressed: () {
@@ -441,7 +622,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                         itemCount: flat.length,
                                         itemBuilder: (context, index) {
                                           final (chapter, depth) = flat[index];
-                              
+
                                           return ListTile(
                                             contentPadding: EdgeInsets.only(
                                               left: 16.0 + depth * 16,

@@ -1024,7 +1024,7 @@ class BooksRepository {
           if (saved != null && user != null) {
             unawaited(
               Helper.collection
-                  .doc('${user.uid}_${entry.id}')
+                .doc('${user.uid}_${entry.id}')
                   .set({...saved!.toMap(), 'userId': user.uid})
                   .catchError((_) {}),
             );

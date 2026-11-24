@@ -6,7 +6,8 @@ import 'package:inkling/models/streak.dart';
 class StreaksNotifier extends AsyncNotifier<StreakStats> {
   @override
   Future<StreakStats> build() async {
-    final uid = FirebaseAuth.instance.currentUser!.uid;
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return StreakStats();
     return ref.read(streaksRepositoryProvider).getStreak(uid);
   }
 
