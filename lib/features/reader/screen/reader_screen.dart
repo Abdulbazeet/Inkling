@@ -15,6 +15,8 @@ import 'package:inkling/config/service/download_notifier.dart';
 import 'package:inkling/config/service/epub_text.dart';
 import 'package:inkling/config/service/library_notifier.dart';
 import 'package:inkling/features/reader/services/reading_repository.dart';
+import 'package:inkling/features/reader/widgets/ask_ai_widget.dart';
+import 'package:inkling/features/reader/widgets/chapter_sheet.dart';
 import 'package:inkling/models/user_library.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
@@ -356,21 +358,6 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
     }
   }
 
-  void _openSheet(String? selectedText) {
-    showModalBottomSheet(
-      context: context,
-      builder: (context) => SizedBox(
-        height: 320,
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: selectedText == null
-              ? const SizedBox.shrink()
-              : Text(selectedText),
-        ),
-      ),
-    );
-  }
-
   void _trackBackground() {
     if (!_inBackground || _epubText == null) return;
 
@@ -390,6 +377,98 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
       _lastBgSave = now;
       unawaited(_save(syncToCloud: true)); // local + cloud, same as pause
     }
+  }
+
+  void _openSheet(String? selectedText) {
+    if (selectedText == null) _selection = null;
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => AskAiWidget(
+        part: '${(_progress.value * 100).round()}%',
+        title: _entry.book.title ?? 'this book',
+        author: _entry.book.authors?.join(', ') ?? 'an unknown author',
+        selectedText: selectedText,
+        loadExcerpt: _loadExcerpt,
+      ),
+    );
+  }
+
+  static const _maxChars = 300000; // about 75K tokens
+
+  Future<EpubText?> _ensureText() async {
+    if (_epubText != null) return _epubText;
+    final file = await _notifier.getLocalFile(_entry.id);
+    if (file == null) return null;
+    return _epubText = await EpubText.open(file);
+  }
+
+  int _currentSpine() {
+    final cfi = _lastLocation?.startCfi ?? _initialCfi;
+    return (cfi == null ? null : EpubText.spineIndexOf(cfi)) ?? 0;
+  }
+
+  // How many sentences of this chapter the user has read.
+  Future<int> _readCount(List<String> sentences, int spine) async {
+    try {
+      final page = ((await _epubController.extractCurrentPageText()).text ?? '')
+          .trim();
+      final probe = page.split(RegExp(r'\s+')).take(6).join(' ');
+      var i = sentences.indexWhere((s) => s.contains(probe));
+      if (i >= 0) {
+        var chars = 0;
+        while (i < sentences.length && chars < page.length) {
+          chars += sentences[i].length + 1;
+          i++;
+        }
+        return i;
+      }
+    } catch (_) {}
+    // Fallback: estimate from overall progress, so we never over-share.
+    final frac = (_progress.value * _epubText!.length - spine).clamp(0.0, 1.0);
+    return (sentences.length * frac).ceil();
+  }
+
+  Future<String> _loadExcerpt(AskScope scope, bool spoilerSafe) async {
+    final text = await _ensureText();
+    if (text == null) return '';
+    final spine = _currentSpine();
+
+    final selected = _selection?.selectedText;
+    if (selected != null && selected.trim().isNotEmpty) {
+      final s = text.sentences(
+        EpubText.spineIndexOf(_selection!.selectionCfi) ?? spine,
+      );
+      final probe = selected.trim().split(RegExp(r'\s+')).take(5).join(' ');
+      final i = s.indexWhere((x) => x.contains(probe));
+      if (i < 0) return 'Selected passage: "$selected"';
+      final from = (i - 8).clamp(0, s.length).toInt();
+      final to = (spoilerSafe ? i + 1 : i + 9).clamp(0, s.length).toInt();
+      return 'Selected passage: "$selected"\n\nSurrounding text:\n${s.sublist(from, to).join(' ')}';
+    }
+
+    if (scope == AskScope.chapter) {
+      final s = text.sentences(spine);
+      final end = spoilerSafe ? await _readCount(s, spine) : s.length;
+      return s.take(end).join(' ');
+    }
+
+    final last = spoilerSafe ? spine : text.length - 1;
+    final buffer = StringBuffer();
+    for (var i = 0; i <= last; i++) {
+      final s = text.sentences(i);
+      final end = (spoilerSafe && i == last)
+          ? await _readCount(s, i)
+          : s.length;
+      buffer.write('${s.take(end).join(' ')}\n\n');
+    }
+    final out = buffer.toString();
+    if (out.length <= _maxChars) return out;
+    // Spoiler-safe keeps the most recent text; otherwise keep the start.
+    return spoilerSafe
+        ? out.substring(out.length - _maxChars)
+        : out.substring(0, _maxChars);
   }
 
   @override
@@ -602,49 +681,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen>
                                 (sub, depth + 1),
                             ]);
                           }
-
-                          return Column(
-                            mainAxisSize: .min,
-                            children: [
-                              ConstrainedBox(
-                                constraints: BoxConstraints(
-                                  maxHeight:
-                                      MediaQuery.sizeOf(context).height * 0.7,
-                                ),
-                                child: flat.isEmpty
-                                    ? const Center(
-                                        child: Padding(
-                                          padding: EdgeInsets.all(24),
-                                          child: Text('No chapters available'),
-                                        ),
-                                      )
-                                    : ListView.builder(
-                                        itemCount: flat.length,
-                                        itemBuilder: (context, index) {
-                                          final (chapter, depth) = flat[index];
-
-                                          return ListTile(
-                                            contentPadding: EdgeInsets.only(
-                                              left: 16.0 + depth * 16,
-                                              right: 16,
-                                            ),
-                                            title: Text(
-                                              chapter.title.trim(),
-                                              maxLines: 2,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                            onTap: () {
-                                              _lastHeartbeat = null;
-                                              Navigator.of(context).pop();
-                                              _epubController.display(
-                                                cfi: chapter.href,
-                                              );
-                                            },
-                                          );
-                                        },
-                                      ),
-                              ),
-                            ],
+                          return ChapterSheet(
+                            flat: flat,
+                            epubController: _epubController,
+                            lastHeartbeat: _lastHeartbeat,
                           );
                         },
                       );
