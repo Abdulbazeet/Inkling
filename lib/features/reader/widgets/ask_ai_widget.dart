@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:inkling/common/app_theme.dart';
@@ -90,8 +91,11 @@ class _AskAiWidgetState extends ConsumerState<AskAiWidget> {
     _toBottom();
 
     String reply;
+    String stage = 'excerpt';
     try {
       final excerpt = await widget.loadExcerpt(scope, spoilerSafe);
+      debugPrint('ASK AI: excerpt is ${excerpt.length} chars');
+      stage = 'model';
       reply = await ref
           .read(aiServiceProvider)
           .ask(
@@ -106,9 +110,11 @@ class _AskAiWidgetState extends ConsumerState<AskAiWidget> {
                 : history,
           );
     } catch (e, st) {
-      debugPrint('ASK AI ERROR: $e');
+      debugPrint('ASK AI ERROR at $stage: $e');
       debugPrintStack(stackTrace: st);
-      reply = 'Something went wrong. Check your connection and try again.';
+      reply = kDebugMode
+          ? 'Error at $stage: $e'
+          : 'Something went wrong. Check your connection and try again.';
     }
     if (!mounted) return;
     setState(() {
