@@ -46,6 +46,7 @@ dependencies:
   pdfrx: ^3.0.0
   firebase_ai: ^5.2.0
   firebase_app_check: ^0.5.2
+  flutter_markdown_plus: ^1.0.12
 
 dev_dependencies:
   flutter_test:

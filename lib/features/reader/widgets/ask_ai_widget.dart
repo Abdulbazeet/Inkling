@@ -1,8 +1,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:inkling/common/app_theme.dart';
 import 'package:inkling/config/service/ai_service.dart';
+import 'package:inkling/config/service/user_preference_notifier.dart';
 import 'package:inkling/features/reader/widgets/typing_dots.dart';
 
 enum AskScope { chapter, book }
@@ -27,11 +29,9 @@ class AskAiWidget extends ConsumerStatefulWidget {
 }
 
 class _AskAiWidgetState extends ConsumerState<AskAiWidget> {
-  bool spoilerSafe = true;
   bool loading = false;
   final controller = TextEditingController();
-  final chat = <({bool user, String text})>[];
-
+  final chat = <({bool user, String text, String? note})>[];
   final chips = <({String label, String prompt, AskScope scope})>[
     (
       label: 'Summarize chapter',
@@ -72,6 +72,8 @@ class _AskAiWidgetState extends ConsumerState<AskAiWidget> {
     ),
   ];
 
+  late bool spoilerSafe;
+
   @override
   void dispose() {
     controller.dispose();
@@ -79,16 +81,31 @@ class _AskAiWidgetState extends ConsumerState<AskAiWidget> {
     super.dispose();
   }
 
+  @override
+  void initState() {
+    super.initState();
+    // Defaults to on while preferences are still loading.
+    spoilerSafe =
+        ref.read(userPreferenceProvider).value?.isSpoilerGuard ?? true;
+  }
+
   Future<void> _ask(String question, {AskScope scope = AskScope.book}) async {
     final q = question.trim();
     if (q.isEmpty || loading) return;
-    final history = [...chat];
+    final history = [for (final m in chat) (user: m.user, text: m.text)];
     controller.clear();
     setState(() {
-      chat.add((user: true, text: q));
+      chat.add((user: true, text: q, note: null));
       loading = true;
     });
     _toBottom();
+    final hasSelection = (widget.selectedText ?? '').trim().isNotEmpty;
+    String? note;
+    if (spoilerSafe && !hasSelection) {
+      note = scope == AskScope.chapter
+          ? 'Spoiler-safe is on, so this only covers the chapter up to where you are reading. Turn it off to include the rest.'
+          : 'Spoiler-safe is on, so this stops at where you are reading (${widget.part}). Turn it off to include the rest.';
+    }
 
     String reply;
     String stage = 'excerpt';
@@ -112,13 +129,14 @@ class _AskAiWidgetState extends ConsumerState<AskAiWidget> {
     } catch (e, st) {
       debugPrint('ASK AI ERROR at $stage: $e');
       debugPrintStack(stackTrace: st);
+      note = null;
       reply = kDebugMode
           ? 'Error at $stage: $e'
           : 'Something went wrong. Check your connection and try again.';
     }
     if (!mounted) return;
     setState(() {
-      chat.add((user: false, text: reply));
+      chat.add((user: false, text: reply, note: note));
       loading = false;
     });
   }
@@ -188,7 +206,12 @@ class _AskAiWidgetState extends ConsumerState<AskAiWidget> {
                   const SizedBox(width: 12),
                   InkWell(
                     borderRadius: BorderRadius.circular(25),
-                    onTap: () => setState(() => spoilerSafe = !spoilerSafe),
+                    onTap: () {
+                      setState(() => spoilerSafe = !spoilerSafe);
+                      ref
+                          .read(userPreferenceProvider.notifier)
+                          .updatePreference(spoilerGuard: spoilerSafe);
+                    },
                     child: Container(
                       padding: const EdgeInsets.all(15),
                       decoration: BoxDecoration(
@@ -268,12 +291,61 @@ class _AskAiWidgetState extends ConsumerState<AskAiWidget> {
                                 : context.colors.aiSoft,
                             borderRadius: BorderRadius.circular(16),
                           ),
-                          child: Text(
-                            m.text,
-                            style: TextStyle(
-                              color: m.user ? Colors.white : null,
-                            ),
-                          ),
+                          child: m.user
+                              ? Text(
+                                  m.text,
+                                  style: const TextStyle(color: Colors.white),
+                                )
+                              : Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    MarkdownBody(
+                                      data: m.text,
+                                      styleSheet: MarkdownStyleSheet(
+                                        p: AppType.subhead(
+                                          context.colors.textPrimary,
+                                        ),
+                                        listBullet: AppType.subhead(
+                                          context.colors.textPrimary,
+                                        ),
+                                        strong: AppType.subhead(
+                                          context.colors.textPrimary,
+                                        ).copyWith(fontWeight: FontWeight.w700),
+                                        em: AppType.subhead(
+                                          context.colors.textPrimary,
+                                        ).copyWith(fontStyle: FontStyle.italic),
+                                      ),
+                                    ),
+                                    if (m.note != null) ...[
+                                      const SizedBox(height: 8),
+                                      Row(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Icon(
+                                            Icons.visibility_off_outlined,
+                                            size: 14,
+                                            color: context.colors.textSecondary,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Expanded(
+                                            child: Text(
+                                              m.note!,
+                                              style:
+                                                  AppType.footnote(
+                                                    context
+                                                        .colors
+                                                        .textSecondary,
+                                                  ).copyWith(
+                                                    fontStyle: FontStyle.italic,
+                                                  ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ],
+                                ),
                         ),
                       ),
                     if (loading)
