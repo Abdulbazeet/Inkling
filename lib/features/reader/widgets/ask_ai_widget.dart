@@ -130,7 +130,7 @@ class _AskAiWidgetState extends ConsumerState<AskAiWidget> {
       debugPrint('ASK AI ERROR at $stage: $e');
       debugPrintStack(stackTrace: st);
       note = null;
-      reply = kDebugMode
+      reply = (kDebugMode || const bool.fromEnvironment('APPCHECK_DEBUG'))
           ? 'Error at $stage: $e'
           : 'Something went wrong. Check your connection and try again.';
     }

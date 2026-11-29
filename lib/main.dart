@@ -7,6 +7,7 @@ import 'package:inkling/config/app_secret.dart';
 import 'package:inkling/config/service/pending_uploads_provider.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:flutter/foundation.dart';
+
 import 'firebase_options.dart';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,17 +15,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-await FirebaseAppCheck.instance.activate(
-    providerAndroid: kDebugMode
+  await FirebaseAppCheck.instance.activate(
+    providerAndroid:
+        (kDebugMode || const bool.fromEnvironment('APPCHECK_DEBUG'))
         ? AndroidDebugProvider(debugToken: AppSecret.debugToken)
         : AndroidPlayIntegrityProvider(),
     providerApple: kDebugMode ? AppleDebugProvider() : AppleAppAttestProvider(),
   );
   AppFonts.preload();
-
-
-
-
 
   FlutterForegroundTask.initCommunicationPort();
   FlutterForegroundTask.init(
